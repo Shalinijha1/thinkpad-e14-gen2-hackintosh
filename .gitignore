@@ -1,0 +1,29 @@
+# Allowlist: git ignores everything at the top level except the entries un-ignored below.
+# Kept out on purpose (tools/check.sh runs a leak check over what git would add):
+#   downloads/, recovery*/      official third-party files, large; third-party.sha256 records them
+#   stick/, stick-update/, EFI-build/, backup/
+#                               the real EFI: config.plist holds this Mac's serial numbers, and
+#                               the itlwm Info.plist can hold Wi-Fi settings
+#   logs/                       boot logs, which can name this Mac's serial numbers
+#   acpi/DSDT.*, acpi/RSDT.*    the laptop's own firmware tables (Lenovo's code)
+/*
+!/.gitignore
+!/.gitattributes
+!/.githooks/
+!/README.md
+!/third-party.sha256
+!/acpi/
+/acpi/*
+!/acpi/SSDT-*.dsl
+!/acpi/SSDT-*.aml
+!/config/
+!/docs/
+!/stick-src/
+!/tests/
+!/tools/
+
+# never, anywhere
+__pycache__/
+*.pyc
+config.plist
+Info.plist

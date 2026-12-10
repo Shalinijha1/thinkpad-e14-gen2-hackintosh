@@ -1,0 +1,8 @@
+# Windows result of cpubench.pl (next to this file) on this ThinkPad E14 Gen 2
+# (Core i3-1115G4). Measured on 10 Dec 2026 in Windows 11, on battery, power mode
+# Balanced, with the perl of Git for Windows: the best of 5 runs. Times in seconds;
+# lower is faster. macOS runs the same file with its own perl 5.34, so a small part
+# of any difference can come from perl itself.
+# Repeat runs on Windows gave 0.42 to 0.55 s on one core, and up to 0.75 s during
+# one busy moment, so speedup.sh counts 75% of this speed or more as the same.
+battery single=0.428 multi4=0.846

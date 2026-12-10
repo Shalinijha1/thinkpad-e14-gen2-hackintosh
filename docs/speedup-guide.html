@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThinkPad macOS speed-up guide</title>
+<meta name="claude:search" content="A step-by-step sheet for making macOS faster on a ThinkPad laptop that starts macOS from a USB stick with OpenCore. It shows the OpenCore boot menu as it appears, how to turn on an experimental graphics driver by typing one Terminal line three times, a speed check against Windows, an app check that names the apps this Mac cannot run, how to undo the driver from macOS Recovery, and low-risk speed settings. Black, white and red like a laptop service card, with tick boxes for the steps.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday repair sheet: calm, exact, read on a phone beside the laptop
+   IDEA a ThinkPad service card: black deck band, TrackPoint-red marks, screens shown as they appear
+   PICTURE the laptop screen at the OpenCore Boot Menu, the macOS line marked in red
+   COLOUR white or charcoal ground, near-black deck, TrackPoint red, steel grey support
+   TYPE IBM Plex Sans 700 + IBM Plex Sans; IBM Plex Mono for screen and Terminal text
+   LAYOUT laptop: deck band title, then screen left and steps right; phone: title, screen, steps */
+:root{color-scheme:light;--bg:#ffffff;--ink:#16171a;--mute:#525a67;--line:#d9dce2;--panel:#f2f3f5;--red:#d9221a;--onred:#ffffff;--soft:#fdecea;--deck:#111214;--deckink:#f2f3f5}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#15161a;--ink:#eceef2;--mute:#a7aebb;--line:#30333b;--panel:#1e2025;--red:#ff5246;--onred:#16171a;--soft:#3a1a18}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#15161a;--ink:#eceef2;--mute:#a7aebb;--line:#30333b;--panel:#1e2025;--red:#ff5246;--onred:#16171a;--soft:#3a1a18}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1180px;margin:0 auto}
+.alt{background:var(--panel)}
+.deck{background:var(--deck);color:var(--deckink)}
+h1,h2,h3{line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5.4vw,50px);font-weight:700;max-width:19ch}
+h2{font-size:clamp(25px,3.2vw,32px);font-weight:700;margin-bottom:10px}
+h3{font-size:18px;font-weight:600;margin-bottom:6px}
+p{margin:0 0 12px}
+ul,ol{padding-left:1.2em}
+li{margin-bottom:6px}
+.dot{display:inline-block;width:.32em;height:.32em;border-radius:50%;background:#e2231a;margin-left:.08em}
+.lede{font-size:17px;max-width:64ch;color:#c8cbd2;margin:14px 0 0}
+.intro{max-width:68ch;color:var(--mute);margin-bottom:22px}
+.links{display:flex;gap:8px;overflow-x:auto;margin-top:22px;padding-bottom:4px}
+.links a{flex:none;color:var(--deckink);text-decoration:none;border:1px solid #3b3d44;border-radius:999px;padding:9px 15px;font-size:14px}
+.links a:hover,.links a:focus-visible{border-color:#ff5246;outline:none}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(22px,4vw,52px);align-items:start}
+@media(max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.lap{margin:0}
+.bezel{background:#1b1c20;border-radius:14px 14px 4px 4px;padding:12px}
+.screen{background:#000;color:#e6e6e6;font:clamp(12px,1.5vw,15px)/1.75 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;padding:clamp(14px,2.4vw,26px);border-radius:4px}
+.screen ol{list-style:none;margin:1.2em 0;padding:0}
+.screen li{margin:0 -8px;padding:2px 8px 2px calc(8px + 3ch);text-indent:-3ch;border:2px solid transparent;border-radius:5px}
+.screen li.pick{border-color:#ff5246}
+.tag{display:inline-block;text-indent:0;margin-left:10px;background:#ff5246;color:#000;font:600 12px/1.7 "IBM Plex Sans",sans-serif;padding:0 8px;border-radius:999px;white-space:nowrap}
+.cursor{display:inline-block;width:.6em;height:1.05em;background:#e6e6e6;vertical-align:-.18em;animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.cursor{animation:none}}
+.base{height:16px;margin:0 -3%;background:linear-gradient(#2c2e33,#18191d);border-radius:0 0 14px 14px;position:relative}
+.base::after{content:"";position:absolute;left:41%;top:0;width:18%;height:5px;background:#0f1012;border-radius:0 0 6px 6px}
+figcaption{font-size:14px;color:var(--mute);margin-top:12px}
+ol.steps{margin:0;padding:0;list-style:none;counter-reset:s}
+ol.steps>li{counter-increment:s;position:relative;padding:0 0 14px 46px;margin:0}
+ol.steps>li::before{content:counter(s);position:absolute;left:0;top:-2px;width:32px;height:32px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:700;font-size:15px;display:grid;place-items:center}
+kbd{font:600 14px/1 "IBM Plex Mono",ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:3px;border-radius:6px;padding:3px 7px;background:var(--bg);white-space:nowrap}
+samp{font:14px/1.5 "IBM Plex Mono",ui-monospace,monospace;background:var(--panel);border:1px solid var(--line);padding:1px 6px;border-radius:5px}
+.alt samp{background:var(--bg)}
+.term{background:#0d0e10;color:#f2f2f2;border-radius:10px;padding:15px 18px;font:600 clamp(17px,2.3vw,22px)/1.4 "IBM Plex Mono",ui-monospace,monospace;margin:8px 0 12px;overflow-x:auto;white-space:nowrap}
+.term.sm{font-size:clamp(14px,1.8vw,17px)}
+.oneline{font-size:14px;color:var(--mute);margin:-4px 0 12px}
+@media(max-width:600px){.term.sm{white-space:normal;overflow-wrap:anywhere;padding:12px 14px}}
+.keys{display:flex;flex-wrap:wrap;gap:8px 18px;list-style:none;padding:0;margin:0 0 12px;font-size:15px}
+.keys li{margin:0}
+.note{background:var(--panel);border-radius:10px;padding:13px 16px;max-width:76ch}
+.alt .note{background:var(--bg)}
+.warn{background:var(--soft)}
+.alt .warn{background:var(--soft)}
+.small{font-size:14px;color:var(--mute)}
+.route{list-style:none;margin:0;padding:0}
+.route>li{position:relative;padding:0 0 22px 60px;margin:0}
+.route>li::after{content:"";position:absolute;left:21px;top:50px;bottom:6px;width:2px;background:var(--line)}
+.route>li:last-child::after{display:none}
+.run{position:relative;display:flex;align-items:center;gap:12px;margin:0 0 8px -60px;min-height:44px;cursor:pointer}
+.run input{position:absolute;left:0;top:0;width:44px;height:44px;margin:0;opacity:0;cursor:pointer}
+.disc{flex:none;width:44px;height:44px;border-radius:50%;border:2px solid var(--ink);background:var(--bg);display:grid;place-items:center;font-weight:700;font-size:17px}
+.disc svg{display:none;width:20px;height:20px}
+.run input:checked+.disc{background:var(--red);border-color:var(--red);color:var(--onred)}
+.run input:checked+.disc span{display:none}
+.run input:checked+.disc svg{display:block}
+.run input:focus-visible+.disc{outline:3px solid var(--red);outline-offset:3px}
+.run b{font-size:18px}
+.run em{font-style:normal;font-size:13px;color:var(--mute)}
+.route li.done>p,.route li.done>ul{color:var(--mute)}
+.panel{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:16px;list-style:none;padding:0;margin:0}
+.cards li{margin:0;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:18px 20px}
+.cards p{margin:0}
+table{border-collapse:collapse;width:100%;max-width:760px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td:first-child{white-space:nowrap;font-weight:700}
+button{font:600 15px/1 "IBM Plex Sans",sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+footer{color:var(--mute);font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.scroll{overflow-x:auto}
+.tty{white-space:pre-wrap;overflow-wrap:anywhere}
+.verdicts td:first-child{white-space:normal;width:38%}
+@media(max-width:600px){table{font-size:14px}th,td{padding:8px 6px}}
+</style>
+</head>
+<body>
+
+<header class="band deck">
+  <div class="wrap">
+    <h1>Make macOS faster on your ThinkPad<span class="dot"></span></h1>
+    <p class="lede">Your USB stick was updated on 10 December 2026. It starts macOS without the slow note-writing, and it carries a graphics driver you can switch on in about 20 minutes. That driver is the big speed-up: until it is on, the processor draws every window by itself. Once it is on, the same Terminal line also measures macOS against Windows and names the apps this Mac cannot run.</p>
+    <nav class="links" aria-label="Sections">
+      <a href="#start">Start macOS</a><a href="#graphics">Graphics driver</a><a href="#speed">As fast as Windows?</a><a href="#apps">Which apps run</a><a href="#rescue">If macOS won't start</a><a href="#tips">More speed</a><a href="#limits">Honest limits</a><a href="#setups">Switch setups</a>
+    </nav>
+  </div>
+</header>
+
+<section class="band" id="start">
+  <div class="wrap">
+    <h2>Start macOS, every time</h2>
+    <div class="grid2">
+      <figure class="lap">
+        <div class="bezel">
+          <div class="screen" role="img" aria-label="The OpenCore Boot Menu with four lines. Line 3, macOS, starts by itself after 5 seconds.">
+            <div>OpenCore Boot Menu</div>
+            <ol>
+              <li>1. Install macOS from USB (external) (dmg)</li>
+              <li>2. Windows</li>
+              <li class="pick">3. macOS<span class="tag">starts after 5 s</span></li>
+              <li>4. Recovery 15.8.3 (dmg)</li>
+            </ol>
+            <div>Choose the Operating System: <span class="cursor"></span></div>
+          </div>
+        </div>
+        <div class="base"></div>
+        <figcaption>A simplified drawing of the menu, with the 4 lines your stick showed at every start since macOS was installed. The red mark is ours. Your screen may show a little more text, such as a countdown.</figcaption>
+      </figure>
+      <div>
+        <ol class="steps">
+          <li><b>Switch on or restart.</b> As soon as the screen goes dark, tap <kbd>F12</kbd> about once a second until the Boot Menu appears. Choose the line with <b>SanDisk</b> in it (USB HDD: SanDisk Cruzer Blade). If Windows starts instead, restart and tap sooner.</li>
+          <li>The screen says <b>OpenCore Boot Menu</b> and shows the 4 lines in the picture. <b>Do nothing</b>: after 5 seconds macOS starts by itself. To start it at once, press <kbd>3</kbd>. If nothing happens after 10 seconds, press <kbd>3</kbd>.</li>
+          <li>You now see the Apple logo and a progress bar instead of scrolling white text. That is normal.</li>
+          <li>If a box says <b>"Time Machine can back up your Mac"</b>, click <b>Close</b>. Never choose Set Up: that would erase the stick.</li>
+          <li>Once macOS is running you may eject the stick (drag NO NAME to the Trash) and unplug it. Plug it in again before the next start.</li>
+        </ol>
+        <p class="note">The menu now comes up much sooner. It used to take about a minute, because the stick wrote notes for Claude at every start.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="graphics">
+  <div class="wrap">
+    <h2>Turn on the graphics driver</h2>
+    <p class="intro">About 20 minutes and 2 restarts. You type the same line three times, and each time it tells you the next step. It needs macOS 15.8; it checks your version first and changes nothing if it doesn't match.</p>
+    <div class="grid2">
+      <div>
+        <h3>Open Terminal</h3>
+        <p>Click Finder (the smiling face at the left end of the Dock). In the menu bar at the top choose <b>Go &gt; Utilities</b> and double-click <b>Terminal</b>.</p>
+        <h3>Type this line, then press Return</h3>
+        <div class="term"><code>sh /Volumes/*/speedup.sh</code></div>
+        <ul class="keys"><li><kbd>*</kbd> is Shift+8</li><li>one space after <b>sh</b></li><li>no other spaces</li></ul>
+        <p>It first says <samp>Checking this Mac. This takes up to a minute...</samp> Wait for the next lines.</p>
+        <p class="small">If Terminal says "no matches found", the stick is not plugged in: plug it in, wait 10 seconds and type the line again.</p>
+        <p class="note warn">If a message appears that this page does not mention, take a photo of it and send it to Claude before you click anything in it.</p>
+      </div>
+      <ol class="route">
+        <li>
+          <label class="run"><input type="checkbox" id="run1" data-k="run1"><span class="disc" aria-hidden="true"><span>1</span><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><b>Run 1: switch the stick</b> <em>tick when done</em></label>
+          <p>It says <samp>STEP 1 of 3: switch the USB stick to boot setup 2 (graphics).</samp> Type <b>yes</b> and press Return. It says <samp>Done. The stick now starts with setup 2.</samp></p>
+          <p>Apple menu &gt; Restart. Tap <kbd>F12</kbd>, choose the SanDisk line, and let macOS start.</p>
+        </li>
+        <li>
+          <label class="run"><input type="checkbox" id="run2" data-k="run2"><span class="disc" aria-hidden="true"><span>2</span><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><b>Run 2: install the package</b> <em>tick when done</em></label>
+          <p>Type the line again. It says <samp>STEP 2 of 3: install the graphics package.</samp> and opens the Installer. In it:</p>
+          <ul>
+            <li>Click Continue, then Install. If it asks whether you are sure, click Continue Installation.</li>
+            <li>Type the password you use to log in to this Mac and click Install Software.</li>
+            <li>Wait 1 to 5 minutes. When it says the installation was successful, click Restart.</li>
+          </ul>
+          <p>Tap <kbd>F12</kbd>, choose the SanDisk line, and let macOS start. If the Installer shows an error, take a photo, click Close and don't restart.</p>
+        </li>
+        <li>
+          <label class="run"><input type="checkbox" id="run3" data-k="run3"><span class="disc" aria-hidden="true"><span>3</span><svg viewBox="0 0 16 16"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span><b>Run 3: check</b> <em>tick when done</em></label>
+          <p>Type the line once more. It should say <samp>Graphics acceleration is ON.</samp> Below that come the speed check and the app check (the next two sections). Keep the stick on setup 2 from now on. If it says something else, do what it says.</p>
+          <p>Each run saves a short report on the stick (speedup-report.txt). Next time you are in Windows with the stick plugged in, tell Claude: back. Claude reads the report and checks everything.</p>
+        </li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="speed">
+  <div class="wrap">
+    <h2>Is macOS as fast as Windows?</h2>
+    <p class="intro">Once the graphics driver is on, run 3 and every later run end with a speed check. The same small processor test ran in Windows on this laptop on 10 December 2026, on battery: 0.43 seconds on one core and 0.85 seconds on all cores. Lower is faster.</p>
+    <div class="grid2">
+      <figure class="lap">
+        <div class="bezel">
+          <div class="screen tty" role="img" aria-label="Terminal showing the speed check: the Windows and macOS times for one core and for all cores, then a verdict line.">Speed check (the same test ran on Windows on this laptop; lower is faster):
+  one core:   Windows 0.43 s   macOS x.xx s
+  all cores:  Windows 0.85 s   macOS x.xx s
+  macOS reaches NN% of the Windows speed: about the same.</div>
+        </div>
+        <div class="base"></div>
+        <figcaption>The layout of the speed check. Your macOS times and percentage appear where x.xx and NN are; the last line is one of the three on the right.</figcaption>
+      </figure>
+      <div>
+        <h3>What the last line means</h3>
+        <div class="scroll">
+          <table class="verdicts">
+            <thead><tr><th>It says</th><th>What to do</th></tr></thead>
+            <tbody>
+              <tr><td>at least as fast as Windows</td><td>Nothing. The processor is at full speed.</td></tr>
+              <tr><td>about the same</td><td>Nothing. macOS reaches 75% or more of the Windows speed, and Windows itself varied that much from run to run.</td></tr>
+              <tr><td>slower than Windows</td><td>macOS is busy for a while after a start or an update. Wait 15 minutes and type the line again. Still slower? Restart into Windows and tell Claude: back. The report on the stick shows the cause: power management, heat limits or background work.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="small">On the charger it adds <samp>(Windows was measured on battery; this run is on the charger.)</samp> The test measures the processor only. Smooth windows and animations come from the graphics driver.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="apps">
+  <div class="wrap">
+    <h2>Which apps can run</h2>
+    <p class="intro">The same run checks every app in your Applications folder and names each one that cannot run on this Mac, with the reason. All the other apps passed the check. No Mac with an Intel processor runs every Mac app, and macOS on this laptop counts as one.</p>
+    <div class="grid2">
+      <article class="panel">
+        <h3>Cannot run here</h3>
+        <ul>
+          <li><b>Made only for Apple's own chips.</b> The App Store says "a Mac with Apple M1 chip or later"; the app check says <samp>made only for Apple's own chips (M1 or later)</samp>. Look on the maker's website for an Intel or Universal version.</li>
+          <li><b>Needs a newer macOS.</b> The app check says, for example, <samp>needs macOS 26.0 or newer</samp>. This laptop runs macOS 15.8; look for an older version of the app.</li>
+          <li><b>iPhone and iPad apps, and Apple Intelligence.</b> They need Apple's own chips.</li>
+          <li><b>Windows programs (.exe).</b> Use them in Windows: in the OpenCore Boot Menu press <kbd>2</kbd>.</li>
+          <li><b>Films protected against copying</b> (Apple TV+, Netflix) do not play in Safari or the TV app. Chrome or Firefox may play some of them.</li>
+        </ul>
+      </article>
+      <article class="panel">
+        <h3>Apps from outside the App Store</h3>
+        <p>Get apps from the App Store or from the maker's own website. If macOS says it could not verify an app from the maker's website:</p>
+        <ol>
+          <li>Click <b>Done</b>.</li>
+          <li>Apple menu &gt; System Settings &gt; <b>Privacy &amp; Security</b>. Scroll down to Security and click <b>Open Anyway</b>. The button is there for about an hour after you tried to open the app.</li>
+          <li>Enter your Mac password when asked. If a message asks once more, click <b>Open</b> (on some versions it says Open Anyway).</li>
+        </ol>
+        <p class="note warn">Never do this for an app from an e-mail, an ad or a download site. Apple warns that this is how most Macs get malware.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="rescue">
+  <div class="wrap">
+    <h2>If macOS doesn't start</h2>
+    <p class="intro">Windows is never affected. Pick the case that matches how far you got.</p>
+    <div class="grid2">
+      <article class="panel">
+        <h3>After run 1 (package not installed yet)</h3>
+        <ol>
+          <li>Hold the power button for 10 seconds. Switch on without F12: Windows starts.</li>
+          <li>Open File Explorer, click This PC, open USB Drive (usually D:) and double-click <b>BOOT-SETUP</b>. Press <kbd>1</kbd>.</li>
+          <li>Start macOS as usual, then tell Claude: back.</li>
+        </ol>
+      </article>
+      <article class="panel">
+        <h3>After run 2 (package installed)</h3>
+        <ol>
+          <li>Hold the power button for 10 seconds. Switch on without F12: Windows starts.</li>
+          <li>Open the stick in File Explorer, double-click <b>BOOT-SETUP</b>, press <kbd>1</kbd>.</li>
+          <li>Restart, tap <kbd>F12</kbd>, choose the SanDisk line. In the OpenCore Boot Menu press <kbd>1</kbd>, the number in front of <b>Install macOS from USB (external) (dmg)</b>. macOS Recovery starts; that takes 5 to 15 minutes.</li>
+          <li>If asked, choose English. If asked for your Mac user and password, enter them. Then click <b>Utilities &gt; Terminal</b> in the menu bar and type:
+            <div class="term sm"><code>sh /Volumes/*/<wbr>rescue-graphics.sh</code></div>
+            <p class="oneline">Type it all on one line, then press Return.</p>
+            Type <b>yes</b> when it asks.</li>
+          <li>Apple menu &gt; Restart, tap <kbd>F12</kbd>, choose the SanDisk line. macOS starts like before, without the graphics driver.</li>
+          <li>Tell Claude: back.</li>
+        </ol>
+        <p class="small">If Terminal says "No such file or directory" or "no matches found": choose Terminal &gt; Quit Terminal. In the Recovery window choose Disk Utility and click Continue. Click NO NAME, click Mount, then choose Disk Utility &gt; Quit Disk Utility. Click Utilities &gt; Terminal again and type the line again.</p>
+      </article>
+    </div>
+    <p class="note" style="margin-top:20px">To remove the graphics driver while macOS still works, type this in Terminal, then your Mac password (it stays invisible while you type), then restart:</p>
+    <div class="term sm" style="max-width:76ch"><code>sudo bash /Volumes/*/<wbr>Post-install/<wbr>uninstall-graphics.sh</code></div>
+    <p class="oneline">Type it all on one line, then press Return.</p>
+  </div>
+</section>
+
+<section class="band alt" id="tips">
+  <div class="wrap">
+    <h2>More speed without risk</h2>
+    <ul class="cards">
+      <li><h3>Calmer screen</h3><p>Until the graphics driver is on: System Settings &gt; Accessibility &gt; Display. Turn on Reduce motion and Reduce transparency.</p></li>
+      <li><h3>Let indexing finish</h3><p>In the first hours after installing, macOS indexes the disk for Spotlight search. Leave it running on the charger; it speeds up by itself.</p></li>
+      <li><h3>Low Power Mode off</h3><p>System Settings &gt; Battery: next to Low Power Mode choose Never. Low Power Mode slows the processor down. If Battery shows Energy Mode instead, choose Automatic in both of its menus. The speed check reminds you when it is on.</p></li>
+      <li><h3>Fewer apps at login</h3><p>System Settings &gt; General &gt; Login Items &amp; Extensions. Under Open at Login, click each app you do not need at every start, then click the minus button (&minus;) below the list.</p></li>
+      <li><h3>No surprise updates</h3><p>System Settings &gt; General &gt; Software Update. Click the "i" button next to Automatic updates and turn off Install macOS updates. An update can stop the graphics driver from working; if one happens anyway, run the speedup line again and it tells you what to do.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="limits">
+  <div class="wrap">
+    <h2>Honest limits</h2>
+    <ul style="max-width:76ch">
+      <li>The graphics driver (WhateverXe) is experimental. Known issues: screens on USB-C or DisplayPort can go black when reconnected, some apps can crash while converting images, the graphics can hang under heavy load, and sleep is not reliable.</li>
+      <li>The graphics package puts files on the Mac's disk. Switching the stick back to setup 1 does not remove them; the uninstaller or the Recovery steps above do.</li>
+      <li>Not every Mac app can run here: see <a href="#apps">Which apps can run</a>. No setting or driver changes that, because those apps need Apple's own chips or a newer macOS.</li>
+      <li>The i3 processor and 8 GB of memory limit speed in macOS and in Windows alike. The laptop has one memory slot: a 16 GB DDR4-3200 SO-DIMM in place of the 8 GB one is the upgrade that helps most.</li>
+      <li>After you use macOS, the Windows clock is 5½ hours behind, because macOS stores UTC time in the laptop's clock. One Windows setting fixes this for good: ask Claude to fix the clock.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band alt" id="setups">
+  <div class="wrap">
+    <h2>Switch setups from Windows</h2>
+    <p class="intro">Open File Explorer, click This PC, open USB Drive (usually D:) and double-click BOOT-SETUP. Press a number. It copies four files on the stick and checks each copy; it changes nothing on the laptop's own disk. After today's update the stick is on setup 1; run 1 of the graphics steps moves it to setup 2.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Key</th><th>Setup</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Fast: starts quickly, no graphics driver.</td></tr>
+          <tr><td>2</td><td>Graphics: starts quickly, with the WhateverXe graphics driver. Run 1 switches to this for you.</td></tr>
+          <tr><td>3</td><td>Old: the slow setup that installed macOS. It writes notes on the stick at every start.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">
+    <p style="margin:0">Made on 10 December 2026 for this ThinkPad E14 Gen 2 and its USB stick. The same steps are on the stick in SPEED-UP.txt.</p>
+    <button type="button" id="reset">Clear the ticks</button>
+  </div>
+</footer>
+
+<script>
+{
+  const KEY = 'tp-speedup-ticks-v1';
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  const boxes = [...document.querySelectorAll('input[type=checkbox][data-k]')];
+  const paint = () => { for (const b of boxes) b.closest('li').classList.toggle('done', b.checked); };
+  const store = () => { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* ticks just won't be remembered */ } };
+  for (const b of boxes) {
+    b.checked = saved[b.dataset.k] === true;
+    b.addEventListener('change', () => { saved = { ...saved, [b.dataset.k]: b.checked }; store(); paint(); });
+  }
+  const reset = document.getElementById('reset');
+  reset.addEventListener('click', () => { saved = {}; store(); for (const b of boxes) b.checked = false; paint(); });
+  paint();
+}
+</script>
+</body>
+</html>

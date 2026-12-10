@@ -1,0 +1,31 @@
+# SHA-256 of each official third-party file used to build the stick, recorded on 10 Dec 2026.
+# Check with:  sha256sum -c third-party.sha256   (tools/check.sh does it). The files themselves
+# stay out of git (large); where each one comes from is in docs/Hackintosh-Plan-ThinkPad-E14-Gen2.md.
+7c4f416bf97e599cf9fe85347ad55a3c454e0eb9944a439a1b04ad16e8beb8bd *downloads/zips/AMFIAnchor-0.1.2-Release.zip
+d4d36cd2da7863cf7cbfcb0892d45c08457f4f4ddd065a073dd010e46bd63bcb *downloads/zips/AppleALC-1.9.8-RELEASE.zip
+e1c1c55347526d031a8ae2fdd1f52efa3019161e497fb38e1cfa809752f8af21 *downloads/zips/BrcmPatchRAM-2.7.2-RELEASE.zip
+c9a80f6275e39c18886087a70ba0fe615ce45f83b7afa254b74335f7a92b8544 *downloads/zips/BrightnessKeys-1.0.3-RELEASE.zip
+e21149519856308c6c4c06e0917aef9e3423ff3e23b6ea77989099f4f2cf0f0a *downloads/zips/ECEnabler-1.0.6-RELEASE.zip
+a55b5fff36578864ba6792c4c6369c71f6f35b61dd5a853ddf8583cd36c31d8f *downloads/zips/HfsPlus.efi
+78418daa11f620012fc53ba68cbd643c2642a45f2f96c594fd01aaf2bc68fe2b *downloads/zips/IntelBluetooth-v2.4.0.zip
+53967d7dcfaab01023a33df2e969a89522f13d6654a6a56ac4711b62dabf3ab8 *downloads/zips/Lilu-1.7.2-RELEASE.zip
+e1d5657ab7ac31f69771708f7b80bf218ab9aa0b8e4c4fe6ff943983037e3dfb *downloads/zips/NVMeFix-1.1.3-RELEASE.zip
+3f5f42b85703cf2c08e8dcd9245a52fb4326c9f4ef335c75b49f516cbbe131c6 *downloads/zips/OpenCore-1.0.8-DEBUG.zip
+2011e8b7216ecb2645d97ea710df965947edd406846e92050b9bc4190be6d27b *downloads/zips/OpenCore-1.0.8-RELEASE.zip
+a0f2e64ac3c76e2d416ff88f35a197ce229e74ea78e968631a736a43b4d8231c *downloads/zips/RealtekRTL8111-V3.0.0.zip
+98170dfae195ddd28b5d95e3f040125a13ca783bcb9bd1e5b8c588e217b14ee6 *downloads/zips/RestrictEvents-1.1.6-RELEASE.zip
+c315a3a5acfd496dd97d0d19b4fbd1d487103d2fd541c5651583d4c9cebcfe07 *downloads/zips/USBToolBox-1.2.0-RELEASE.zip
+2e29a8aaf91b4eb0bcdf5913ed17e70f5cf76531122acd4132eff7813a54de8b *downloads/zips/VirtualSMC-1.3.8-RELEASE.zip
+d5483298736ba4b3b82c7203d9a46968c668fb7af732b8b22c2096deb0acf83f *downloads/zips/VoodooPS2Controller-2.3.7-RELEASE.zip
+0d4de812b16fd5cce661383a40db1c064d31fcd612858a04536bd29d9d3773b9 *downloads/zips/WhateverXe-0.8.7-RELEASE.zip
+900ca05a9736605a81c363309644bf40080c47b5fa3cc364049d8212ea37a6e8 *downloads/zips/WhateverXe.SHA256SUMS
+b528378e4d383b1ac7aa796f22245221343a4ca9ae03443b8bce80c90eaea8af *downloads/zips/Windows.zip
+31ed2e5b4bca92645bfab0a397a1f50212c72a04ea15591c061fe74233e4f82b *downloads/zips/itlwm_v2.3.0_stable.kext.zip
+06ac953fb88e078d856b1c44d5e998e78a2a4347c024855cffbdfe79a46734a0 *downloads/graphics/SHA256SUMS
+6e805434b718afa461ee6c0fb68b3859c29898b37dbb8c5f833e1a1db1ceccac *downloads/graphics/SOURCES.md
+70d5045937c3d34dabf6c5b7faf001bec904f6c64b6c1d4d0d350bea62200933 *downloads/graphics/WhateverXe-Graphics-0.4.6.pkg
+7fe12e97ea090a39fcae4ca1ed6be3871c1516125ce9c02913afb0a7431ff1d4 *downloads/graphics-uninstall/uninstall.sh
+49cbe7abea742a3c662a836f14c05b79b3e6e6577c897b57101f5bd0a086eec8 *downloads/heliport/HeliPort.dmg
+739c597bcee4563f18d13e73b2051bb661707713e6154cf5712a1b7eef4a5df9 *downloads/acpica/iasl.exe
+a8917a335e9628c2fdbb8b79aa1cbd1fbce3ddae60589d1fa39d86fda30ed07f *recovery-new/com.apple.recovery.boot/BaseSystem.chunklist
+c9fff24b410ae134c6be17ebd4194e0ad3d73bb839a65f8d94c93a20fe97cd1e *recovery-new/com.apple.recovery.boot/BaseSystem.dmg

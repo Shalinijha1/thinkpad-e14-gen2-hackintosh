@@ -1,0 +1,14 @@
+#!/bin/sh
+# pre-commit - refuses a commit whose staged files hold something private.
+#
+# Runs tools/leak_check.py on a copy of exactly what is staged (git checkout-index), so a file
+# that was staged with a leak and only fixed in the working folder afterwards is still caught.
+# On once per clone with:   git config core.hooksPath .githooks
+# tools/check.sh runs it too. Exit status: 0 clean, 1 something private found, 2 could not check.
+python=$(command -v python || command -v python3) || { echo "pre-commit: the leak check needs Python 3"; exit 2; }
+tmp=$(mktemp -d) || exit 2
+trap 'rm -rf "$tmp"' EXIT
+staged=$tmp
+if command -v cygpath > /dev/null 2>&1; then staged=$(cygpath -m "$tmp"); fi  # Git for Windows: a C:/ path
+git checkout-index -a --prefix="$staged/" || exit 2
+git ls-files -z | "$python" -I -B tools/leak_check.py . "$staged"

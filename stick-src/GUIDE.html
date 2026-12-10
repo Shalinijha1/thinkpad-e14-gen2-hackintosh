@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThinkPad macOS USB Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+<style>
+/* VOICE everyday and technical: calm, exact, one action per line, honest about the risk
+   IDEA the ThinkPad itself: black lid, red TrackPoint, the real console screens, the real keycaps
+   PICTURE the OpenCore menu exactly as it will appear, with the ThinkPad "1" key being pressed
+   COLOUR white ground (graphite at night), near-black ink, ThinkPad red only for actions, console black
+   TYPE IBM Plex Sans for text, IBM Plex Mono for screens (the ThinkPad's IBM lineage)
+   LAYOUT lid band with title, the menu screen full width under it; each step is text beside its screen, one column on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131313);--ink:light-dark(#151515,#ececec);--soft:light-dark(#585858,#a9a9a9);--line:light-dark(#e3e3e3,#2e2e2e);--panel:light-dark(#f3f3f3,#1d1d1d);--red:light-dark(#cf141b,#ff5a4f);--lid:#1b1b1b;--screen:#060606;--crt:#cfcfcf}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 "IBM Plex Sans",system-ui,"Segoe UI",sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1120px;margin:0 auto}
+h1,h2{line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700;max-width:18ch}
+h2{font-size:clamp(24px,3.2vw,34px);font-weight:700}
+h3{font-size:17px;margin:22px 0 6px}
+p{margin:0 0 12px}
+ul,ol{margin:12px 0;padding-left:1.3em}
+li{margin:0 0 9px;padding-left:3px}
+code,pre,.mono{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+a{color:inherit}
+.lid{background:var(--lid);color:#f3f3f3;padding-bottom:0}
+.brand{display:flex;align-items:center;gap:10px;color:#bfbfbf;font-size:15px;margin-bottom:16px}
+.tp{width:14px;height:14px;border-radius:50%;background:#e2231a;box-shadow:0 0 0 3px #3b100e;flex:none}
+.lede{font-size:clamp(18px,2.2vw,21px);max-width:60ch;margin:18px 0 10px}
+.lede strong{background:#e2231a;color:#fff;padding:1px 8px;border-radius:5px;white-space:nowrap}
+.sub{color:#c4c4c4;max-width:60ch}
+.laptop{position:relative;margin:26px 0 0;padding-bottom:clamp(34px,5vw,54px)}
+.bezel{background:#0e0e0e;border:1px solid #363636;border-bottom:0;border-radius:14px 14px 0 0;padding:clamp(10px,2vw,22px)}
+.screen{background:var(--screen);color:var(--crt);margin:0;border-radius:4px;padding:clamp(12px,2.4vw,28px);font-size:13px;line-height:1.55;white-space:pre;overflow-x:auto}
+.screen b{color:#fff;font-weight:600}
+.screen .hit{color:#ff6b61;font-weight:600}
+.big{font-size:clamp(13px,1.9vw,20px)}
+.lid figcaption{color:#c4c4c4;font-size:15px;margin-top:12px;max-width:44ch}
+.key1{position:absolute;right:clamp(0px,2vw,28px);bottom:0;width:clamp(86px,15vw,150px)}
+.cap{animation:press 2.8s ease-in-out infinite}
+.ring{transform-origin:75px 70px;animation:ring 2.8s ease-out infinite;opacity:0}
+@keyframes press{0%,58%,100%{transform:translateY(0)}68%,80%{transform:translateY(5px)}}
+@keyframes ring{0%,62%{opacity:0;transform:scale(.86)}72%{opacity:1}100%{opacity:0;transform:scale(1.1)}}
+@media(prefers-reduced-motion:reduce){.cap,.ring{animation:none}.ring{opacity:1}}
+.route{background:var(--panel);border-bottom:1px solid var(--line);padding-block:16px}
+.stops{list-style:none;margin:0 auto;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;max-width:1120px}
+.stops li{margin:0;padding:0}
+.stops a{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center;padding:8px 10px;border-radius:10px;text-decoration:none;min-height:52px}
+.stops a:hover,.stops a:focus-visible{background:var(--bg);outline:2px solid var(--red);outline-offset:-2px}
+.dot{grid-row:span 2;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font-weight:700}
+.stops b{font-size:15px;line-height:1.2}
+.stops small{color:var(--soft);font-size:13px;line-height:1.3}
+.hot .dot,.hot .tag{background:var(--red);color:#fff}
+.step{border-bottom:1px solid var(--line)}
+.step>.wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(22px,4vw,56px);align-items:start}
+.tag{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:700;font-size:18px;margin-bottom:12px}
+.lead{color:var(--soft);font-size:17px;margin-top:10px}
+.k{display:inline-block;font:600 14px/1 "IBM Plex Sans",system-ui,sans-serif;padding:4px 8px 5px;margin:0 1px;border-radius:6px;background:#1e1e1e;color:#fff;border-bottom:3px solid #000;white-space:nowrap;vertical-align:1px}
+.k.red{background:#e2231a;border-bottom-color:#8d0f0a}
+.note{background:var(--panel);padding:14px 16px;border-radius:10px;margin:16px 0}
+.note p:last-child{margin:0}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+.shot{background:#0e0e0e;border:1px solid #2c2c2c;border-radius:12px;padding:10px}
+.cmd{background:var(--screen);color:#fff;border-radius:10px;padding:14px 18px;font:600 clamp(17px,2.4vw,22px)/1.4 "IBM Plex Mono",ui-monospace,Consolas,monospace;overflow-x:auto;white-space:nowrap;margin:8px 0 10px}
+.fast{display:grid;gap:5px;padding:16px;background:var(--screen);border-radius:4px}
+.fast i{display:block;height:6px;border-radius:2px;background:#9a9a9a}
+.win{background:#f3f3f3;color:#111;border:1px solid #bdbdbd;border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.16);font:14px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+.wt{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;background:#fff;border-bottom:1px solid #dcdcdc;font-size:13px;color:#444}
+.wb{padding:12px 16px 16px}
+.wb p{margin:0 0 8px}
+.wb .g{color:#666}
+.wb .l{font-weight:700;margin:12px 0 4px}
+.tb{background:#fff;border:1px solid #8f8f8f;padding:5px 8px;border-radius:3px}
+.chk{display:flex;align-items:center;gap:7px;margin:8px 0 6px}
+.box{width:13px;height:13px;border:1px solid #555;border-radius:2px;background:#fff;flex:none}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.btn{border:1px solid #adadad;background:#fdfdfd;border-radius:4px;padding:5px 12px;white-space:nowrap}
+.btn.go{border:2px solid #0067c0}
+.mac{background:#fff;color:#1d1d1f;border:1px solid #c9c9c9;border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.18);overflow:hidden;font:14px/1.45 -apple-system,"Helvetica Neue",system-ui,sans-serif}
+.mt{display:flex;align-items:center;gap:7px;padding:9px 12px;background:#ececec;border-bottom:1px solid #d6d6d6;font-size:13px;color:#555}
+.mt i{width:11px;height:11px;border-radius:50%;background:#ff5f57;flex:none}
+.mt i+i{background:#febc2e}
+.mt i+i+i{background:#28c840}
+.mt span{margin-left:8px}
+.menubar{display:flex;flex-wrap:wrap;gap:14px;padding:6px 12px;background:#f7f7f7;border-bottom:1px solid #dedede;font-size:13px}
+.menubar .on{background:#2f6fe4;color:#fff;border-radius:4px;padding:0 6px}
+.drop{margin:0 12px 10px auto;width:min(230px,70%);border:1px solid #d0d0d0;border-top:0;border-radius:0 0 8px 8px;padding:4px 0;font-size:13px;box-shadow:0 8px 18px rgba(0,0,0,.12)}
+.drop div{padding:3px 12px}
+.drop .on{background:#2f6fe4;color:#fff}
+.opts{display:grid;gap:8px;padding:14px}
+.opts div{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border:1px solid #e1e1e1;border-radius:8px}
+.opts em{font-style:normal;font-size:12px;font-weight:600;color:#fff;background:#cf141b;border-radius:20px;padding:1px 9px;white-space:nowrap}
+.tt{margin:0;padding:12px 14px;font-size:13px;line-height:1.5;white-space:pre;overflow-x:auto;background:#fff;color:#111}
+.tt b{font-weight:600}
+.warn{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:10px;list-style:none;padding:0}
+.warn li{background:var(--panel);border-radius:10px;padding:12px 14px;margin:0}
+.facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(22px,4vw,56px)}
+.trouble{background:var(--lid);color:#f0f0f0}
+.trouble .k{background:#000}
+.trouble .lead{color:#c4c4c4}
+details{border-top:1px solid var(--line);padding-top:14px;margin-top:20px}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:8px 0 0}
+dt{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace;font-size:14px}
+dd{margin:0;color:var(--soft)}
+footer{color:var(--soft);font-size:14px}
+@media(max-width:900px){.stops{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:860px){.step>.wrap,.facts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.stops{grid-template-columns:repeat(2,minmax(0,1fr))}dl{grid-template-columns:minmax(0,1fr)}dd{margin-bottom:8px}}
+</style>
+</head>
+<body>
+
+<header class="band lid">
+  <div class="wrap">
+    <p class="brand"><span class="tp" aria-hidden="true"></span>For your ThinkPad E14 Gen 2 (Intel), test run 5</p>
+    <h1>Start macOS from the USB stick</h1>
+    <p class="lede">When the OpenCore menu appears, <strong>press 1</strong>. The words “(external)” and “(dmg)” only mean “the installer on the USB stick”, so this is the right entry. My last guide said to avoid “(external)”. That was wrong, and I’m sorry it stopped you.</p>
+    <p class="sub">This is a test run. Nothing on the laptop’s own disk changes, and Windows stays exactly as it is.</p>
+    <figure class="laptop">
+      <div class="bezel">
+<pre class="screen big" aria-label="The OpenCore menu">OpenCore Boot Menu
+
+<b>&gt; 1. Install macOS from USB (external) (dmg)</b>
+  2. Windows
+
+ |Shutdown|  |Restart|
+
+Choose the Operating System: _
+
+
+</pre>
+      </div>
+      <svg class="key1" viewBox="0 0 150 150" aria-hidden="true">
+        <defs><linearGradient id="kg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3b3b"/><stop offset="1" stop-color="#111"/></linearGradient></defs>
+        <ellipse cx="75" cy="138" rx="56" ry="8" fill="#000" opacity=".45"/>
+        <circle class="ring" cx="75" cy="70" r="66" fill="none" stroke="#e2231a" stroke-width="5"/>
+        <g class="cap">
+          <path d="M20 28q0-11 11-11h88q11 0 11 11v84q-55 24-110 0z" fill="#050505"/>
+          <path d="M25 23q0-9 9-9h82q9 0 9 9v76q-50 21-100 0z" fill="url(#kg)"/>
+          <path d="M36 16h78" stroke="#666" stroke-width="2" stroke-linecap="round"/>
+          <text x="40" y="52" fill="#e9e9e9" font-size="22" font-family="IBM Plex Sans, Segoe UI, sans-serif">!</text>
+          <text x="38" y="92" fill="#fff" font-size="40" font-weight="600" font-family="IBM Plex Sans, Segoe UI, sans-serif">1</text>
+        </g>
+      </svg>
+      <figcaption>This is exactly what the screen will show. Press the <b>1</b> key above Q.</figcaption>
+    </figure>
+  </div>
+</header>
+
+<nav class="route" aria-label="The six stages">
+  <ol class="stops">
+    <li><a href="#a"><span class="dot">A</span><b>Wi-Fi onto the stick</b><small>On Windows, 2 min</small></a></li>
+    <li><a href="#b"><span class="dot">B</span><b>F12, then USB</b><small>1 min</small></a></li>
+    <li class="hot"><a href="#c"><span class="dot">C</span><b>Press 1</b><small>At the menu</small></a></li>
+    <li><a href="#d"><span class="dot">D</span><b>Wait</b><small>5 to 20 min</small></a></li>
+    <li><a href="#e"><span class="dot">E</span><b>Run the check</b><small>5 min</small></a></li>
+    <li><a href="#f"><span class="dot">F</span><b>Tell Claude “back”</b><small>On Windows</small></a></li>
+  </ol>
+</nav>
+
+<section class="band step" id="a">
+  <div class="wrap">
+    <div>
+      <span class="tag">A</span>
+      <h2>Put your Wi-Fi on the stick</h2>
+      <p class="lead">On Windows. The installer downloads macOS from Apple, so it needs the internet.</p>
+      <ol>
+        <li>Open File Explorer and click the USB drive (D:).</li>
+        <li>Double-click <b>SET-WIFI</b>. A black window opens, then the SET-WIFI window.</li>
+        <li>The Wi-Fi name is already filled in. Type your password, then click <b>Save to USB stick</b>.</li>
+        <li>Click <b>OK</b> on “Saved on the USB stick”.</li>
+      </ol>
+      <div class="note"><p>The password is saved only on the stick, as plain text inside the Wi-Fi driver’s settings. Claude never sees it. Keep the stick to yourself; <b>Remove saved Wi-Fi</b> in the same window wipes it again. If your router is set to “WPA3 only”, it won’t work here: turn on your phone’s hotspot (WPA2) and save that instead.</p></div>
+    </div>
+    <figure>
+      <div class="win" role="img" aria-label="The SET-WIFI window">
+        <div class="wt"><span>SET-WIFI - Wi-Fi for the macOS installer</span><span aria-hidden="true">✕</span></div>
+        <div class="wb">
+          <p>macOS downloads itself from Apple while it installs, so it needs the internet. Type the Wi-Fi this laptop should use. It is saved only on this USB stick.</p>
+          <p class="g">Saved on the stick now: only the driver's example networks, not yours.</p>
+          <p class="l">Wi-Fi name</p><div class="tb">Home-WiFi</div>
+          <p class="l">Wi-Fi password</p><div class="tb">●●●●●●●●●●●</div>
+          <p class="chk"><span class="box"></span>Show password</p>
+          <p class="g">Tip: a phone hotspot works too. A router set to "WPA3 only" will not work here; use WPA2 or a hotspot.</p>
+          <div class="btns"><span class="btn go">Save to USB stick</span><span class="btn">Remove saved Wi-Fi</span><span class="btn">Cancel</span></div>
+        </div>
+      </div>
+      <figcaption>The real window, with a sample network name.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band step" id="b">
+  <div class="wrap">
+    <div>
+      <span class="tag">B</span>
+      <h2>Start from the USB stick</h2>
+      <p class="lead">First: plug in the charger, plug in your USB mouse, and leave the stick in the same port the whole time.</p>
+      <ol>
+        <li>Restart the laptop.</li>
+        <li>As soon as the screen goes dark, tap <span class="k">F12</span> about once a second until the Boot Menu appears. If Windows starts instead, restart and try again, or press <span class="k">Enter</span> at the red ThinkPad logo and then <span class="k">F12</span>.</li>
+        <li>Choose the line with <b>USB</b> or <b>SanDisk</b> and press <span class="k">Enter</span>.</li>
+        <li>White text now scrolls slowly for about a minute. That is normal: OpenCore is writing notes onto the stick.</li>
+      </ol>
+    </div>
+    <figure>
+      <div class="shot"><pre class="screen" aria-label="Boot Menu, simplified">Boot Menu
+
+  Windows Boot Manager
+<b>&gt; USB HDD: SanDisk Cruzer Blade</b>
+
+↑ ↓ to move, Enter to select</pre></div>
+      <figcaption>Simplified. Your list may have other lines; pick the one with USB or SanDisk.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band step hot" id="c">
+  <div class="wrap">
+    <div>
+      <span class="tag">C</span>
+      <h2>At the OpenCore menu, press 1</h2>
+      <p class="lead">The menu waits for you. There is no countdown.</p>
+      <ul>
+        <li><b>(external)</b> means the entry is on the USB stick, and <b>(dmg)</b> means it is the installer image. Both are normal here.</li>
+        <li>The <b>&gt;</b> arrow only marks the selected line. If it sits in front of “2. Windows”, that’s fine: pressing <span class="k red">1</span> still starts entry 1.</li>
+        <li>If pressing 1 does nothing, press <span class="k">↑</span> or <span class="k">↓</span> until <b>&gt;</b> is in front of 1, then press <span class="k">Enter</span>.</li>
+        <li>If there is no “Install macOS from USB” line at all, take a photo, press <span class="k">2</span> for Windows, and tell Claude.</li>
+      </ul>
+    </div>
+    <figure>
+      <div class="shot"><pre class="screen" aria-label="The OpenCore menu after pressing 1">OpenCore Boot Menu
+
+&gt; 1. Install macOS from USB (external) (dmg)
+  2. Windows
+
+ |Shutdown|  |Restart|
+
+Choose the Operating System: <b>1</b></pre></div>
+      <figcaption>After you press 1, a “1” appears at the end and the slow text continues.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band step" id="d">
+  <div class="wrap">
+    <div>
+      <span class="tag">D</span>
+      <h2>Wait while it starts</h2>
+      <p class="lead">From pressing 1 to the macOS Recovery window takes 5 to 20 minutes.</p>
+      <ol>
+        <li>About 45 seconds more of the same slow white text. It ends with a line containing <code>EXITBS:START</code>.</li>
+        <li><b>Last time the laptop froze right there.</b> This stick adds the processor setting that almost every working setup for this Intel chip uses, so this time macOS’s own text should follow within a minute: smaller, faster, many lines.</li>
+        <li>Pauses of a few minutes are normal, because USB sticks are slow. Then the macOS Recovery window appears.</li>
+      </ol>
+      <h3>Take a photo of the screen if:</h3>
+      <ul class="warn">
+        <li>nothing changes for 10 minutes</li>
+        <li>you see the word <b>panic</b></li>
+        <li>you see “Still waiting for root device” or a circle with a line through it</li>
+        <li>the screen stays black for 5 minutes, or the laptop restarts by itself</li>
+      </ul>
+      <p>Then follow “If something goes wrong” further down.</p>
+    </div>
+    <figure>
+      <div class="shot"><pre class="screen" aria-label="OpenCore notes from the earlier attempt">00:224 00:224 OC: OpenCore DBG-108-2026-09-27 is loading...
+00:516 00:066 OCCPU: Found 11th Gen Intel(R) Core(TM) i3-1115G4
+   ... about a minute of lines like these ...
+62:768 00:346 OCB: Showing menu...
+   ... you press 1, about 45 seconds more ...
+196:835 00:605 AAPL: #[EB|LOG:DT] 2026-12-05T23:25:41
+<span class="hit">197:455 00:620 AAPL: #[EB|LOG:EXITBS:START] 2026-...</span></pre></div>
+      <figcaption>Real lines from last time; your numbers will differ. Last time it stopped at the red line.</figcaption>
+      <div class="shot" style="margin-top:14px"><div class="fast" aria-label="macOS text: small, fast lines"><i style="width:82%"></i><i style="width:64%"></i><i style="width:91%"></i><i style="width:48%"></i><i style="width:77%"></i><i style="width:58%"></i><i style="width:86%"></i><i style="width:39%"></i><i style="width:70%"></i><i style="width:93%"></i></div></div>
+      <figcaption>What should come next: macOS’s own text, smaller and much faster.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band step" id="e">
+  <div class="wrap">
+    <div>
+      <span class="tag">E</span>
+      <h2>In macOS Recovery, run the check</h2>
+      <p class="lead">If the touchpad doesn’t move the pointer here, use the USB mouse.</p>
+      <ol>
+        <li>If asked for a language, choose <b>English</b> and click the arrow.</li>
+        <li><b>Don’t click “Reinstall macOS” or “Disk Utility” yet.</b> The disk isn’t prepared, and this test changes nothing.</li>
+        <li>In the menu bar at the top, click <b>Utilities → Terminal</b>.</li>
+        <li>Type this exactly, then press <span class="k">Return</span>:
+          <div class="cmd">sh /Volumes/*/mac-check.sh</div>
+          Small letters except the <b>V</b> of Volumes. The <b>*</b> is <span class="k">Shift</span> + <span class="k">8</span>. There is one space, after <code>sh</code>.</li>
+        <li>Wait about 5 minutes. Lines <code>[1/11]</code> to <code>[11/11]</code> appear, then a box that says <b>DONE</b>.</li>
+        <li>Open the Apple menu (top-left corner) and choose <b>Shut Down</b>.</li>
+      </ol>
+      <div class="note"><p>If Terminal says “No such file or directory”, the stick isn’t opened yet. Open <b>Disk Utility</b> from the Recovery window (only for this), click <b>NO NAME</b> (the USB stick) in the list, click <b>Mount</b>, then close Disk Utility with its red button. Type the line again in Terminal (<b>Utilities → Terminal</b> if it closed).</p></div>
+    </div>
+    <figure>
+      <div class="mac" role="img" aria-label="macOS Recovery with the Utilities menu open">
+        <div class="mt"><i></i><i></i><i></i><span>macOS Recovery</span></div>
+        <div class="menubar"><span>Recovery</span><span>Edit</span><span class="on">Utilities</span><span>Window</span></div>
+        <div class="drop"><div>Startup Security Utility</div><div class="on">Terminal</div><div>Share Disk</div></div>
+        <div class="opts"><div>Restore from Time Machine</div><div>Reinstall macOS Sequoia <em>Not yet</em></div><div>Safari</div><div>Disk Utility <em>Not yet</em></div></div>
+      </div>
+      <figcaption>Simplified; the real window looks a little different.</figcaption>
+      <div class="mac" style="margin-top:16px" role="img" aria-label="Terminal running the check">
+        <div class="mt"><i></i><i></i><i></i><span>Terminal</span></div>
+<pre class="tt"># <b>sh /Volumes/*/mac-check.sh</b>
+
+Mac check for the ThinkPad E14 Gen 2. It takes about 5 minutes.
+It only READS. Nothing on the laptop's own disk is changed.
+
+[1/11] System and OpenCore
+[2/11] Processor and power management
+   ...
+[11/11] SSD read test, about 2 minutes, read-only
+      reading 8 GiB at the start of disk0 ...
+   ...
+==================================================
+  DONE. The report is saved on the USB stick.
+  Next: Apple menu &gt; Shut Down.
+  Then start Windows and tell Claude: back
+==================================================</pre>
+      </div>
+      <figcaption>The check’s own words; the middle lines are shortened here.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band step" id="f">
+  <div class="wrap">
+    <div>
+      <span class="tag">F</span>
+      <h2>Back on Windows, tell Claude “back”</h2>
+      <p class="lead">Switch the laptop on normally, without F12. You can leave the stick plugged in.</p>
+      <ol>
+        <li>Windows starts as usual. If the OpenCore menu appears instead, press <span class="k">2</span>.</li>
+        <li>Tell Claude: <b>back</b>. I’ll read the check’s report and OpenCore’s notes from the stick, and tell you what they show.</li>
+      </ol>
+    </div>
+    <div class="note">
+      <p><b>What happens after this test.</b> If the check passes, the next step is making room for macOS on the disk. I’ll explain each change and ask before making it. Nothing is installed until you say yes.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band trouble" id="trouble">
+  <div class="wrap facts">
+    <div>
+      <h2>If something goes wrong</h2>
+      <p class="lead">Nothing on the laptop’s disk is touched in this test, so a forced switch-off is safe.</p>
+    </div>
+    <ol>
+      <li>Take a photo of the screen first.</li>
+      <li>Hold the power button for 10 seconds.</li>
+      <li>Switch on, tap <span class="k">F12</span>, choose the USB entry, and at the OpenCore menu press <span class="k">2</span> for Windows. Starting Windows through OpenCore saves any crash report onto the stick.</li>
+      <li>Tell Claude: <b>back</b>, and send the photo.</li>
+    </ol>
+  </div>
+</section>
+
+<section class="band" id="honest">
+  <div class="wrap facts">
+    <div>
+      <h2>The honest part: your SSD</h2>
+      <p class="lead">This is what the check’s two-minute disk test is for.</p>
+      <p>Your laptop’s Samsung PM991a SSD is on the known-problem list for macOS. Several reports describe freezes when macOS reads or writes this model. The check reads it for about two minutes, read-only, to see how it behaves on your laptop.</p>
+      <p>If it passes, we continue on this SSD next to Windows. If it freezes, the dependable route is a second SSD in the laptop’s free M.2 2280 slot. One with a Western Digital controller works well with macOS, and Windows would stay untouched on the Samsung drive.</p>
+    </div>
+    <div>
+      <h3>What’s new on this stick</h3>
+      <ul>
+        <li>The menu entry has a clear name, and you just press 1.</li>
+        <li>SET-WIFI puts your Wi-Fi on the stick, so the installer can reach Apple.</li>
+        <li>One command collects everything Claude needs. No photos of Terminal.</li>
+        <li>A newer macOS Recovery, version 15.6.1, downloaded from Apple and checked against Apple’s checksums.</li>
+        <li>The processor fix is still in. It hasn’t been tested yet, because last time the menu stopped you before it.</li>
+      </ul>
+      <details>
+        <summary>What’s on the stick</summary>
+        <dl>
+          <dt>SET-WIFI</dt><dd>Saves your Wi-Fi for the installer (step A).</dd>
+          <dt>mac-check.sh</dt><dd>The read-only check (step E). Its report appears next to it.</dd>
+          <dt>EFI</dt><dd>OpenCore, the boot menu and its drivers.</dd>
+          <dt>com.apple.recovery.boot</dt><dd>macOS Recovery 15.6.1 from Apple.</dd>
+          <dt>Post-install</dt><dd>For after macOS is installed. Leave it alone for now.</dd>
+          <dt>GUIDE.html</dt><dd>This guide. README-FIRST.txt is the short version.</dd>
+          <dt>MANIFEST.sha256</dt><dd>Fingerprints of every file, so Claude can check nothing got damaged.</dd>
+        </dl>
+      </details>
+    </div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap"><p>Made for this ThinkPad E14 Gen 2 (Intel) only. OpenCore 1.0.8 by acidanthera; macOS Recovery from Apple’s own servers.</p></div>
+</footer>
+
+</body>
+</html>

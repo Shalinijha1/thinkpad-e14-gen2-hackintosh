@@ -1,0 +1,3 @@
+# Byte-exact: git never changes line endings here. The scripts macOS runs (.sh, .pl) need LF,
+# and the build writes CRLF into the Windows files on the stick; tools/check.sh checks both.
+* -text
