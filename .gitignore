@@ -11,6 +11,8 @@
 !/.gitattributes
 !/.githooks/
 !/README.md
+!/LICENSE
+!/LICENSES/
 !/third-party.sha256
 !/acpi/
 /acpi/*

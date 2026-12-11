@@ -49,12 +49,14 @@ stick-src/          files copied to the stick as they are: helpers and guides
   Speed-test/         cpubench.pl and its result in Windows, for the speed check
   SPEED-UP.txt, README-FIRST.txt, GUIDE.html   step-by-step instructions
 config/             the three boot setups' config.plist, with this Mac's identity redacted
-acpi/               SSDT patches (sources and compiled), from the OpenCorePkg samples
+acpi/               SSDT patches for this laptop (sources and compiled), after the OpenCorePkg samples
 docs/               plan and history, stage-1 steps, the speed-up guide (published as a page)
 tools/              build, verify, redact, leak check, diagnostics (Python 3, standard library)
 tests/              helper tests with stub macOS commands, tool unit tests, Wi-Fi and INTERNAL-BOOT tests
 .githooks/          pre-commit: refuses a commit whose staged files hold something private
 third-party.sha256  SHA-256 of every official download used for the stick
+LICENSE             MIT, for this project's own files
+LICENSES/           OpenCorePkg's BSD-3-Clause notice, for config/ and acpi/
 ```
 
 Not in git, on purpose (see `.gitignore`, an allowlist): `downloads/` and `recovery-new/`
@@ -132,11 +134,23 @@ saved Wi-Fi settings are part of `EFI\OC`, so they are then on the laptop's EFI 
 - Honest results: a check that cannot run says so; nothing is reported as working before it
   has been seen working.
 
+## Licence
+
+This project's own files are under the MIT licence (`LICENSE`). The three `config/*.plist`
+files start from OpenCorePkg's `Sample.plist`, and the SSDTs in `acpi/` follow OpenCorePkg's
+ACPI samples, so OpenCorePkg's BSD-3-Clause notice (`LICENSES/OpenCorePkg-BSD-3-Clause.txt`)
+applies to those parts as well. The repository holds no third-party program and no Apple
+software: `third-party.sha256` names the official releases to download.
+
 ## Credits
 
-OpenCore, Lilu, VirtualSMC, AppleALC, NVMeFix, RestrictEvents and the SSDT samples: acidanthera
+OpenCore, Lilu, VirtualSMC, AppleALC, NVMeFix, RestrictEvents and the ACPI samples: acidanthera
 (BSD-3-Clause). WhateverXe and AMFIAnchor, itlwm and HeliPort, VoodooPS2, ECEnabler,
 BrightnessKeys, USBToolBox, IntelBluetooth, BrcmPatchRAM and RealtekRTL8111 belong to their
-authors; the exact releases are in `third-party.sha256`. macOS and its recovery image belong
-to Apple, and Apple licenses macOS for Apple-branded computers only: a limit this project
-names rather than hides.
+authors; the exact releases are in `third-party.sha256`. Tools used along the way:
+macrecovery (OpenCorePkg), which fetched Apple's recovery image from Apple; iasl (ACPICA), which
+compiled the SSDTs; GenSMBIOS (CorpNewt), which made the Mac identity kept out of this
+repository; SSDTTime (CorpNewt) for the ACPI work; and OpCore-Simplify (lzhoang2601,
+BSD-3-Clause), whose choice of the USB reset SSDT this project follows. macOS and its recovery
+image belong to Apple, and Apple licenses macOS for Apple-branded computers only: a limit this
+project names rather than hides.
