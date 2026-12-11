@@ -4,7 +4,8 @@
 
 .DESCRIPTION
   Started by double-clicking INTERNAL-BOOT.cmd in the top folder of the stick. That file asks
-  Windows for administrator rights, shows the Status and offers Install (1) or Remove (2).
+  Windows for administrator rights, shows the Status and offers Install (1), Remove (2) or
+  Replace (3).
 
   Install copies EFI\OC from the stick (OpenCore, its settings, drivers and kexts) to EFI\OC on
   the laptop's own EFI partition, checks every byte of the copy, and adds "macOS (OpenCore)" to
@@ -14,22 +15,28 @@
 
   Remove takes the menu entry and the laptop's EFI\OC away again. Status changes nothing.
 
+  Replace is Install for a laptop whose EFI partition already has an EFI\OC that INTERNAL-BOOT
+  did not make (one copied there by hand, say). It first copies that folder onto the stick, into
+  Windows-EFI-backup\OpenCore-found-on-laptop-<date>, checks every byte of that copy and has
+  Windows write it out onto the stick; only then does it delete the folder from the laptop and
+  install. Without such a folder it is Install.
+
   Before any change it checks: administrator rights; BitLocker off on the Windows drive; a whole
   stick; a boot setup that writes no log file (logs would fill the laptop's small EFI
   partition) and leaves the start order to Windows (LauncherOption Disabled); that the partition
   is the one Windows starts from, inside the laptop; that EFI\OC there was made by INTERNAL-BOOT
-  (its marker file INTERNAL-BOOT.txt) or is not there at all; and that at least 20 MB stay free
-  for Windows' own updates. It never changes EFI\Microsoft or EFI\Boot. Before every change to
-  the start menu it saves Windows' boot configuration (the BCD store, with bcdedit /export) on
-  the stick; bcdedit /import puts it back. When a step fails, it takes away again what it had
-  just made (a new copy, a half-made entry); what it cannot take back, it names, with the way
-  to do it by hand.
+  (its marker file INTERNAL-BOOT.txt) or is not there at all, unless Replace saved it first;
+  and that at least 20 MB stay free for Windows' own updates. It never changes EFI\Microsoft or
+  EFI\Boot. Before every change to the start menu it saves Windows' boot configuration (the BCD
+  store, with bcdedit /export) on the stick; bcdedit /import puts it back. When a step fails, it
+  takes away again what it had just made (a new copy, a half-made entry); what it cannot take
+  back, it names, with the way to do it by hand.
 
   The ids Windows gives start-menu entries contain the network card's address, so every id is
   shown and logged as xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx.
 
 .PARAMETER Action
-  Status (the default), Install or Remove.
+  Status (the default), Install, Remove or Replace.
 
 .PARAMETER StickRoot
   The top folder of the USB stick. Default: the folder above this script's folder.
@@ -40,7 +47,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Status', 'Install', 'Remove')][string]$Action = 'Status',
+    [ValidateSet('Status', 'Install', 'Remove', 'Replace')][string]$Action = 'Status',
     [string]$StickRoot = '',
     [string]$LogPath = ''
 )
@@ -50,6 +57,7 @@ $ErrorActionPreference = 'Stop'
 
 $OcRel        = 'EFI\OC'
 $MarkerName   = 'INTERNAL-BOOT.txt'
+$BackupRel    = 'Windows-EFI-backup'   # the stick's folder for what INTERNAL-BOOT saves before a change
 $LoaderPath   = '\EFI\OC\OpenCore.efi'
 $EntryLabel   = 'macOS (OpenCore)'
 $MinFreeBytes = 20MB          # kept free on the EFI partition for Windows' own updates
@@ -80,28 +88,36 @@ function Write-Line([string]$Text = '') {  # shows a line and adds it to the log
 
 function Get-Sha([string]$Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash }
 
+function Get-FreshName([string]$Base) {  # Base, or Base-2, Base-3 ... when that name is taken
+    $path = $Base
+    $n = 2
+    while (Test-Path -LiteralPath $path) { $path = "$Base-$n"; $n++ }
+    return $path
+}
+
 function Test-Skipped([string]$Rel) {  # macOS's Finder files and this tool's marker are never copied or compared
     $leaf = Split-Path -Leaf $Rel
     return ($leaf -eq '.DS_Store' -or $leaf.StartsWith('._') -or $Rel -eq $MarkerName)
 }
 
-function Get-OcTree([string]$Root) {  # the files (with sizes) and folders under Root, by relative path
+# the files (with sizes) and folders under Root, by relative path; $All keeps the skipped ones too
+function Get-OcTree([string]$Root, [bool]$All = $false) {
     $files = @{}
     $dirs = @{}
     if (Test-Path -LiteralPath $Root -PathType Container) {
         $base = (Get-Item -LiteralPath $Root).FullName.TrimEnd('\') + '\'
         foreach ($item in @(Get-ChildItem -LiteralPath $Root -Recurse -Force)) {
             $rel = $item.FullName.Substring($base.Length)
-            if (Test-Skipped $rel) { continue }
+            if (-not $All -and (Test-Skipped $rel)) { continue }
             if ($item.PSIsContainer) { $dirs[$rel] = $true } else { $files[$rel] = $item.Length }
         }
     }
     return [pscustomobject]@{ Files = $files; Dirs = $dirs }
 }
 
-function Compare-OcFolders([string]$Source, [string]$Target) {  # what copying Source over Target has to do
-    $src = Get-OcTree $Source
-    $dst = Get-OcTree $Target
+function Compare-OcFolders([string]$Source, [string]$Target, [bool]$All = $false) {  # what copying Source over Target has to do
+    $src = Get-OcTree $Source $All
+    $dst = Get-OcTree $Target $All
     $copy = @($src.Files.Keys | Sort-Object | Where-Object {
             -not $dst.Files.ContainsKey($_) -or $dst.Files[$_] -ne $src.Files[$_] -or
             (Get-Sha (Join-Path $Source $_)) -ne (Get-Sha (Join-Path $Target $_)) })
@@ -247,7 +263,7 @@ function Get-LaptopState([string]$Target) {  # none, ours (INTERNAL-BOOT's marke
 
 function Get-ForeignText {
     return "The laptop's EFI partition already has an EFI\OC folder that was not made by INTERNAL-BOOT. " +
-        'INTERNAL-BOOT leaves it as it is; nothing was changed.'
+        "1 and 2 leave it alone; 3 saves it on the stick, then puts the stick's OpenCore in its place."
 }
 
 function Invoke-Native([string]$Exe, [string[]]$Arguments) {  # runs a Windows tool; its lines, or an error that holds them
@@ -384,21 +400,25 @@ function Get-MenuText([string[]]$Lines) {  # one line about our entry in the F12
     $copies = if ($ours.Count -gt 1) { " ($($ours.Count) copies; INTERNAL-BOOT 1 keeps one)" } else { '' }
     $at = [array]::IndexOf($order, $ours[0])
     $windows = [array]::IndexOf($order, $BootMgrId)
+    $pick = 'F12 at the Lenovo logo picks macOS.'
     if ($at -lt 0) { return """$EntryLabel"" is there$copies but not in the start order; INTERNAL-BOOT 1 puts it back." }
-    if ($windows -ge 0 -and $at -lt $windows) {
+    if ($windows -lt 0) {
+        return """$EntryLabel""$copies is there, but Windows Boot Manager is not in the start order: the laptop tries what comes first there; $pick"
+    }
+    if ($at -lt $windows) {
         return """$EntryLabel""$copies comes before Windows Boot Manager, so the laptop starts macOS by itself."
     }
-    return """$EntryLabel""$copies is there, after Windows Boot Manager: Windows starts by itself; F12 at the Lenovo logo picks macOS."
+    if ($windows -gt 0) {
+        return """$EntryLabel""$copies is there, after Windows Boot Manager, but another entry comes first: the laptop tries that one first; $pick"
+    }
+    return """$EntryLabel""$copies is there, after Windows Boot Manager: Windows starts by itself; $pick"
 }
 
 function Save-BcdBackup([string]$Stick) {  # bcdedit /export of Windows' boot configuration (the BCD store), onto the stick
     try {
-        $dir = Join-Path $Stick 'Windows-EFI-backup'
+        $dir = Join-Path $Stick $BackupRel
         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-        $base = Join-Path $dir ('BCD-before-internal-boot-' + (Get-Date -Format 'yyyy-MM-dd-HHmmss'))
-        $path = $base
-        $n = 2
-        while (Test-Path -LiteralPath $path) { $path = "$base-$n"; $n++ }
+        $path = Get-FreshName (Join-Path $dir ('BCD-before-internal-boot-' + (Get-Date -Format 'yyyy-MM-dd-HHmmss')))
         Invoke-Bcdedit @('/export', $path) | Out-Null
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw 'bcdedit wrote no backup file' }
     } catch {
@@ -486,12 +506,15 @@ function Show-Status([string]$Stick, [string]$Esp) {
     return 0
 }
 
-function Test-Room([string]$Source, [string]$Esp, $Plan) {  # true when at least $MinFreeBytes stay free after copying
+# true when at least $MinFreeBytes stay free after copying; Freed: what deleting an old copy first gives back
+function Test-Room([string]$Source, [string]$Esp, $Plan, [long]$Freed = 0) {
     $need = Measure-Need $Source $Plan
-    $free = Get-FreeBytes $Esp
+    $free = (Get-FreeBytes $Esp) + $Freed
     if ($free - $need -ge $MinFreeBytes) { return $true }
-    Write-Line (("Not enough room: the laptop's EFI partition has {0:N1} MB free, the copy needs up to {1:N1} MB, " -f ($free / 1MB), ($need / 1MB)) +
-        "and $($MinFreeBytes / 1MB) MB must stay free for Windows' updates. Nothing was changed.")
+    $when = if ($Freed) { ' once the old EFI\OC is gone' } else { '' }
+    $sizes = "has {0:N1} MB free$when, the copy needs up to {1:N1} MB" -f ($free / 1MB), ($need / 1MB)
+    Write-Line ("Not enough room: the laptop's EFI partition $sizes, and $($MinFreeBytes / 1MB) MB must stay free " +
+        "for Windows' updates. Nothing was changed.")
     return $false
 }
 
@@ -499,7 +522,7 @@ function Invoke-Install([string]$Stick, [string]$Esp) {
     $source = Join-Path $Stick $OcRel
     $target = Join-Path $Esp $OcRel
     $state = Get-LaptopState $target
-    if ($state -eq 'foreign') { Write-Line (Get-ForeignText); return 1 }
+    if ($state -eq 'foreign') { Write-Line "$(Get-ForeignText) Nothing was changed."; return 1 }
     $setup = Get-SetupText $Stick
     $plan = Compare-OcFolders $source $target
     $menu = @(Get-BcdLines)
@@ -531,7 +554,7 @@ function Invoke-Install([string]$Stick, [string]$Esp) {
 function Invoke-Remove([string]$Stick, [string]$Esp) {
     $target = Join-Path $Esp $OcRel
     $state = Get-LaptopState $target
-    if ($state -eq 'foreign') { Write-Line (Get-ForeignText); return 1 }
+    if ($state -eq 'foreign') { Write-Line "$(Get-ForeignText) Nothing was changed."; return 1 }
     $ours = @(Find-OurEntries @(Get-BcdLines))
     if ($state -eq 'none' -and -not $ours.Count) {
         Write-Line "Nothing to remove: the laptop has no OpenCore from this stick and no ""$EntryLabel"" entry."
@@ -550,11 +573,85 @@ function Invoke-Remove([string]$Stick, [string]$Esp) {
     return 0
 }
 
+function Get-FreshPlan([string]$Source) {  # what copying Source to a laptop without EFI\OC has to do
+    $src = Get-OcTree $Source
+    return [pscustomobject]@{
+        Copy = @($src.Files.Keys | Sort-Object); Extra = @(); NewDirs = @($src.Dirs.Keys | Sort-Object); OldDirs = @()
+    }
+}
+
+function Measure-Tree([string]$Root) {  # bytes in every file under Root, hidden ones too: at least what deleting Root gives back
+    [long]$bytes = 0
+    foreach ($file in @(Get-ChildItem -LiteralPath $Root -Recurse -Force -File)) { $bytes += $file.Length }
+    return $bytes
+}
+
+# copies an EFI\OC this tool did not make onto the stick, every byte checked; returns its folder, or $null
+function Save-FoundCopy([string]$Stick, [string]$Found) {
+    $path = Get-FreshName (Join-Path (Join-Path $Stick $BackupRel) ('OpenCore-found-on-laptop-' + (Get-Date -Format 'yyyy-MM-dd-HHmmss')))
+    try {
+        if (-not (Test-Path -LiteralPath $Found -PathType Container)) { throw 'EFI\OC there is a file, not a folder' }
+        New-Item -ItemType Directory -Path $path -Force | Out-Null
+        Copy-OcFiles $Found $path (Compare-OcFolders $Found $path $true)
+        $left = Get-DiffCount (Compare-OcFolders $Found $path $true)
+        if ($left) { throw "the copy on the stick differs from the laptop's in $left places" }
+    } catch {
+        Write-Line "The old EFI\OC on the laptop could not be saved on the stick: $($_.Exception.Message)"
+        try { if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force } }
+        catch { Write-Line "Note: an incomplete copy is left on the stick in $path; it can be deleted." }
+        Write-Line 'Nothing on the laptop was changed.'
+        return $null
+    }
+    Write-Line "Saved the laptop's old EFI\OC on the stick, every file checked: $path"
+    return $path
+}
+
+# has Windows write out what it still holds in memory for the stick
+function Sync-Stick([string]$Stick) { Write-VolumeCache -DriveLetter $Stick.Substring(0, 1) }
+
+function Remove-FoundCopy([string]$Target) { Remove-Item -LiteralPath $Target -Recurse -Force }  # deletes the EFI\OC Save-FoundCopy saved
+
+function Invoke-Replace([string]$Stick, [string]$Esp) {  # Install, after saving an EFI\OC this tool did not make on the stick and deleting it
+    $target = Join-Path $Esp $OcRel
+    if ((Get-LaptopState $target) -ne 'foreign') { return (Invoke-Install $Stick $Esp) }
+    $source = Join-Path $Stick $OcRel
+    if (-not (Test-Room $source $Esp (Get-FreshPlan $source) (Measure-Tree $target))) { return 1 }
+    $null = Get-BcdLines  # bcdedit has to answer before anything is saved or deleted
+    $saved = Save-FoundCopy $Stick $target
+    if (-not $saved) { return 1 }
+    try { Sync-Stick $Stick }
+    catch {
+        Write-Line "Windows could not write the copy out onto the stick ($($_.Exception.Message)), so the old EFI\OC stays on the laptop."
+        Write-Line "Nothing on the laptop was changed; the copy on the stick is in $saved."
+        return 1
+    }
+    try { Remove-FoundCopy $target }
+    catch {
+        Write-Line "The old EFI\OC could not all be deleted from the laptop: $($_.Exception.Message)"
+        Write-Line "It is saved on the stick in $saved. Windows starts as before: run INTERNAL-BOOT again and press 3."
+        return 1
+    }
+    Write-Line "Deleted the old EFI\OC from the laptop's EFI partition; Windows' own files there are untouched."
+    return (Complete-Replace $Stick $Esp $saved)
+}
+
+# Install once the old EFI\OC is gone; whatever stops it, it says where that copy is saved
+function Complete-Replace([string]$Stick, [string]$Esp, [string]$Saved) {
+    $code = 1
+    try { $code = Invoke-Install $Stick $Esp }
+    catch { Write-Line "Stopped because of an error: $($_.Exception.Message)" }
+    if ($code -ne 0) {
+        Write-Line "The old EFI\OC was already deleted from the laptop before this stop; it is saved on the stick in $Saved."
+        Write-Line 'Windows starts as before. Run INTERNAL-BOOT again and press 1 to put OpenCore on the laptop.'
+    }
+    return $code
+}
+
 function Get-StartProblem([string]$Action, [string]$Stick) {  # why the action must not start, or $null
     if (-not (Test-Admin)) {
         return 'INTERNAL-BOOT needs administrator rights: start it with INTERNAL-BOOT.cmd on the stick and click Yes when Windows asks.'
     }
-    if ($Action -ne 'Install') { return $null }
+    if ($Action -ne 'Install' -and $Action -ne 'Replace') { return $null }
     if (Test-BitLockerOn) {
         return ('BitLocker is on for the Windows drive (or Windows could not tell). Changing the start menu then can make ' +
             'Windows ask for the BitLocker recovery key, so INTERNAL-BOOT stops here. Nothing was changed.')
@@ -575,6 +672,7 @@ function Invoke-Main([string]$Action, [string]$StickRoot) {  # 0 when the action
             return 1
         }
         if ($Action -eq 'Install') { return (Invoke-Install $StickRoot $esp) }
+        if ($Action -eq 'Replace') { return (Invoke-Replace $StickRoot $esp) }
         if ($Action -eq 'Remove') { return (Invoke-Remove $StickRoot $esp) }
         return (Show-Status $StickRoot $esp)
     } catch {

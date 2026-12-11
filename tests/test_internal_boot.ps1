@@ -76,6 +76,8 @@ $script:BootSequence = ''       # an id the start menu names as its next one-tim
 $script:CopyGivesId = ''        # an id the made-up "bcdedit /copy" reports instead of a new one
 $script:LockOnFail = $false     # a failing call also keeps a file of the new copy open (in use)
 $script:Lock = $null
+$script:Syncs = 0               # times the tool had Windows write the stick's cache out
+$script:SyncFails = $false      # Windows cannot do that
 $script:Serial = 0
 $script:Calls = New-Object System.Collections.Generic.List[string]
 $script:Entries = [ordered]@{}
@@ -104,6 +106,8 @@ function Reset-Machine {  # a fresh EFI partition and start menu: Windows Boot M
     $script:BootSequence = ''
     $script:CopyGivesId = ''
     $script:LockOnFail = $false
+    $script:Syncs = 0
+    $script:SyncFails = $false
 }
 
 function Add-EntryLines($Lines, [string]$Id, $Entry) {  # one entry as "bcdedit /enum /v" shows it
@@ -192,6 +196,10 @@ function Test-BitLockerOn {
 function Mount-Esp { return $script:esp }
 function Dismount-Esp([string]$Root) { }
 function Get-FreeBytes([string]$Root) { return [long]$script:Free }
+function Sync-Stick([string]$Stick) {
+    if ($script:SyncFails) { throw 'made-up: Windows could not write the stick''s cache out' }
+    $script:Syncs++
+}
 
 # ---- helpers
 $script:Run = 0
@@ -365,6 +373,17 @@ Assert-True ($r.Text -match 'not in the start order') 'Status: an entry named on
 $r = Invoke-Tool 'Install'
 Assert-True ($r.Code -eq 0 -and @(Get-OurIds).Count -eq 1 -and $script:Order[$script:Order.Count - 1] -eq $first) 'Install: puts that entry back in the start order'
 
+# ---- Status says Windows starts by itself only when Windows Boot Manager is first in the start order
+Reset-Machine
+$r = Invoke-Tool 'Install'
+[void]$script:Order.Remove($UsbEntry)
+$script:Order.Insert(0, $UsbEntry)
+$r = Invoke-Tool 'Status'
+Assert-True ($r.Text -match 'another entry comes first' -and $r.Text -notmatch 'Windows starts by itself') 'Status: when another entry comes before Windows Boot Manager, it does not say that Windows starts by itself'
+[void]$script:Order.Remove($WinMgr)
+$r = Invoke-Tool 'Status'
+Assert-True ($r.Text -match 'Windows Boot Manager is not in the start order' -and $r.Text -notmatch 'after Windows Boot Manager') 'Status: when Windows Boot Manager is not in the start order, it says so instead of "after Windows Boot Manager"'
+
 # ---- a boot setup that writes a log file at every start would fill the small EFI partition
 Reset-Machine
 Copy-Item -LiteralPath (Join-Path $stick 'Boot-setups\3-old\config.plist') -Destination $liveConfig -Force
@@ -392,10 +411,141 @@ Assert-True (-not (Test-Path -LiteralPath $espOc) -and @(Get-Changes).Count -eq 
 Reset-Machine
 New-File (Join-Path $espOc 'OpenCore.efi') 'somebody else''s OpenCore'
 $before = Get-TreeHashes $esp
+$r = Invoke-Tool 'Status'
+Assert-True ($r.Code -eq 0 -and $r.Text -match 'not made by INTERNAL-BOOT' -and $r.Text -match '3 saves it on the stick') 'Status: names an EFI\OC it did not make, and the choice (3) that replaces it'
 $r = Invoke-Tool 'Install'
 Assert-True ($r.Code -eq 1 -and $r.Text -match 'not made by INTERNAL-BOOT') 'Install: refuses to touch an EFI\OC it did not make'
 $r = Invoke-Tool 'Remove'
 Assert-True ($r.Code -eq 1 -and (Test-SameTree $before (Get-TreeHashes $esp)) -and @(Get-Changes).Count -eq 0) 'Remove: leaves an EFI\OC it did not make as it is'
+
+# ---- Replace: an EFI\OC that somebody else made is saved on the stick first, then replaced
+$script:backupDir = Join-Path $stick 'Windows-EFI-backup'
+function Get-SavedCopies { return @(Get-ChildItem -LiteralPath $script:backupDir -Directory -Filter 'OpenCore-found-on-laptop-*' -ErrorAction SilentlyContinue | Sort-Object Name) }
+function New-FoundCopy {  # an EFI\OC that somebody else put on the made-up EFI partition; returns its files' hashes
+    New-File (Join-Path $script:espOc 'OpenCore.efi') 'somebody else''s OpenCore'
+    New-File (Join-Path $script:espOc 'config.plist') 'somebody else''s config'
+    New-File (Join-Path $script:espOc 'Kexts\Theirs.kext\Contents\Info.plist') 'a kext only that copy has'
+    New-File (Join-Path $script:espOc '._config.plist') 'a macOS AppleDouble file in that copy'
+    return (Get-TreeHashes $script:espOc)
+}
+
+Reset-Machine
+$theirs = New-FoundCopy
+$savedBefore = @(Get-SavedCopies).Count
+$r = Invoke-Tool 'Replace'
+$saved = @(Get-SavedCopies)
+Assert-True ($r.Code -eq 0) 'Replace: exit code 0'
+Assert-True ($saved.Count -eq $savedBefore + 1) 'Replace: saves the EFI\OC it found in a new folder on the stick'
+Assert-True ($saved.Count -gt 0 -and (Test-SameTree $theirs (Get-TreeHashes $saved[-1].FullName))) 'Replace: the saved copy equals what was on the laptop, hidden files too, byte for byte'
+Assert-True (Test-SameTree (Get-StickCopy) (Get-LaptopCopy)) 'Replace: EFI\OC on the laptop then equals the stick, with nothing of the old copy left'
+Assert-True (Test-Path -LiteralPath (Join-Path $espOc 'INTERNAL-BOOT.txt')) 'Replace: the new copy carries the marker, so 1 and 2 know it as their own'
+Assert-True (Test-SameTree $windows (Get-WindowsSide)) "Replace: Windows' own files are unchanged"
+$ours = @(Get-OurIds)
+Assert-True ($ours.Count -eq 1 -and $script:Order[0] -eq $WinMgr -and $script:Order[$script:Order.Count - 1] -eq $ours[0]) 'Replace: adds "macOS (OpenCore)" last; Windows Boot Manager stays first'
+Assert-True ($saved.Count -gt 0 -and $r.Text.Contains($saved[-1].Name)) 'Replace: names the folder on the stick that holds the old copy'
+Assert-True ((Get-CallIndex '/export*') -ge 0 -and (Get-CallIndex '/export*') -lt (Get-CallIndex '/copy*')) 'Replace: the BCD backup comes before the first start-menu change'
+Assert-True ($script:Syncs -eq 1) 'Replace: has Windows write the saved copy out onto the stick'
+
+$script:Calls.Clear()
+$r = Invoke-Tool 'Replace'
+Assert-True ($r.Code -eq 0 -and $r.Text -match 'already up to date' -and @(Get-SavedCopies).Count -eq $saved.Count -and @(Get-Changes).Count -eq 0) 'Replace on its own copy: works like 1, saves nothing and changes nothing'
+
+Reset-Machine
+$savedBefore = @(Get-SavedCopies).Count
+$r = Invoke-Tool 'Replace'
+Assert-True ($r.Code -eq 0 -and (Test-SameTree (Get-StickCopy) (Get-LaptopCopy)) -and @(Get-OurIds).Count -eq 1 -and @(Get-SavedCopies).Count -eq $savedBefore) 'Replace with no EFI\OC on the laptop: installs like 1 and saves nothing'
+
+# ---- Replace refuses before any change
+Reset-Machine
+$theirs = New-FoundCopy
+$savedBefore = @(Get-SavedCopies).Count
+$script:BitLocker = $true
+$r = Invoke-Tool 'Replace'
+$script:BitLocker = $false
+Assert-True ($r.Code -eq 1 -and $r.Text -match 'BitLocker') 'Replace: refuses while BitLocker protects C:'
+Assert-True ((Test-SameTree $theirs (Get-TreeHashes $espOc)) -and @(Get-SavedCopies).Count -eq $savedBefore -and @(Get-Changes).Count -eq 0) 'Replace with BitLocker on: the old copy stays, nothing saved, nothing changed'
+$script:Free = 20MB + 4KB
+$r = Invoke-Tool 'Replace'
+$script:Free = 60MB
+Assert-True ($r.Code -eq 1 -and $r.Text -match 'not enough room') 'Replace: refuses when less than 20 MB would stay free once the old copy is gone'
+Assert-True ((Test-SameTree $theirs (Get-TreeHashes $espOc)) -and @(Get-SavedCopies).Count -eq $savedBefore -and @(Get-Changes).Count -eq 0) 'Replace without room: the old copy stays, nothing saved, nothing changed'
+
+# ---- Replace: the old copy cannot be saved on the stick (a file of it is in use)
+Reset-Machine
+$theirs = New-FoundCopy
+$savedBefore = @(Get-SavedCopies).Count
+$held = [IO.File]::Open((Join-Path $espOc 'config.plist'), 'Open', 'Read', 'None')
+try { $r = Invoke-Tool 'Replace' } finally { $held.Dispose() }
+Assert-True ($r.Code -eq 1 -and $r.Text -match 'could not be saved on the stick' -and $r.Text -match 'Nothing on the laptop was changed') 'Replace: when the old copy cannot be saved on the stick, it stops and says so'
+Assert-True ((Test-SameTree $theirs (Get-TreeHashes $espOc)) -and @(Get-SavedCopies).Count -eq $savedBefore -and @(Get-Changes).Count -eq 0) 'Replace then: the old copy stays on the laptop, no half copy stays on the stick, the start menu is untouched'
+
+# ---- Replace: the old copy is saved but cannot be deleted from the laptop
+Reset-Machine
+$theirs = New-FoundCopy
+$RealRemoveFound = ${function:Remove-FoundCopy}
+function Remove-FoundCopy([string]$Target) { throw 'made-up: a file of the old copy is in use' }
+$r = Invoke-Tool 'Replace'
+if ($RealRemoveFound) { Set-Item -Path function:Remove-FoundCopy -Value $RealRemoveFound } else { Remove-Item -Path function:Remove-FoundCopy }
+$saved = @(Get-SavedCopies)
+Assert-True ($r.Code -eq 1 -and $r.Text -match 'could not all be deleted' -and $r.Text -match 'press 3' -and $saved.Count -gt 0 -and $r.Text.Contains($saved[-1].Name)) 'Replace: when the old copy cannot be deleted, it says where it is saved and to press 3 again'
+Assert-True ((Test-SameTree $theirs (Get-TreeHashes $espOc)) -and @(Get-Changes).Count -eq 0) 'Replace then: no new copy and no start-menu change'
+Assert-True ($script:Syncs -eq 1) 'Replace: the saved copy was written out onto the stick before the delete was tried'
+
+# ---- Replace: the start menu cannot be changed after the old copy is gone
+Reset-Machine
+$theirs = New-FoundCopy
+$script:FailOn = @('/set * path *')
+$r = Invoke-Tool 'Replace'
+$script:FailOn = @()
+$saved = @(Get-SavedCopies)
+Assert-True ($r.Code -eq 1 -and $r.Text -match 'taken away again' -and $saved.Count -gt 0 -and $r.Text.Contains($saved[-1].Name)) 'Replace: when the start menu cannot be changed, the new copy goes again and it says where the old copy is saved'
+Assert-True ($saved.Count -gt 0 -and (Test-SameTree $theirs (Get-TreeHashes $saved[-1].FullName)) -and -not (Test-Path -LiteralPath $espOc) -and $script:Entries.Count -eq 2) 'Replace then: the old copy is safe on the stick; the laptop has no EFI\OC and the start menu is as before'
+
+# ---- Replace: bcdedit does not answer, before anything is saved or deleted
+Reset-Machine
+$theirs = New-FoundCopy
+$savedBefore = @(Get-SavedCopies).Count
+$script:FailOn = @('/enum *')
+$r = Invoke-Tool 'Replace'
+$script:FailOn = @()
+Assert-True ($r.Code -eq 1 -and (Test-SameTree $theirs (Get-TreeHashes $espOc)) -and @(Get-SavedCopies).Count -eq $savedBefore) 'Replace: when bcdedit cannot read the start menu, it stops before saving or deleting anything'
+
+# ---- Replace: Windows cannot write the saved copy out onto the stick
+Reset-Machine
+$theirs = New-FoundCopy
+$script:SyncFails = $true
+$r = Invoke-Tool 'Replace'
+$saved = @(Get-SavedCopies)
+Assert-True ($r.Code -eq 1 -and $r.Text -match 'stays on the laptop' -and $saved.Count -gt 0 -and $r.Text.Contains($saved[-1].Name)) 'Replace: when Windows cannot write the saved copy out onto the stick, it says so and where that copy is'
+Assert-True ((Test-SameTree $theirs (Get-TreeHashes $espOc)) -and @(Get-Changes).Count -eq 0) 'Replace then: the old copy stays on the laptop and the start menu is untouched'
+
+# ---- Replace: an error after the old copy is gone (bcdedit stops answering)
+Reset-Machine
+$theirs = New-FoundCopy
+function Remove-FoundCopy([string]$Target) { Remove-Item -LiteralPath $Target -Recurse -Force; $script:FailOn = @('/enum *') }
+$r = Invoke-Tool 'Replace'
+if ($RealRemoveFound) { Set-Item -Path function:Remove-FoundCopy -Value $RealRemoveFound } else { Remove-Item -Path function:Remove-FoundCopy }
+$script:FailOn = @()
+$saved = @(Get-SavedCopies)
+Assert-True ($r.Code -eq 1 -and $r.Text -match 'already deleted' -and $saved.Count -gt 0 -and $r.Text.Contains($saved[-1].Name)) 'Replace: an error after the old copy is gone still says where it is saved'
+Assert-True ($saved.Count -gt 0 -and (Test-SameTree $theirs (Get-TreeHashes $saved[-1].FullName)) -and $script:Entries.Count -eq 2 -and $script:Order.Count -eq 2) 'Replace then: the old copy is safe on the stick and the start menu is as before'
+
+# ---- Replace: less room than counted once the old copy is gone
+Reset-Machine
+$theirs = New-FoundCopy
+function Remove-FoundCopy([string]$Target) { Remove-Item -LiteralPath $Target -Recurse -Force; $script:Free = 20MB + 4KB }
+$r = Invoke-Tool 'Replace'
+if ($RealRemoveFound) { Set-Item -Path function:Remove-FoundCopy -Value $RealRemoveFound } else { Remove-Item -Path function:Remove-FoundCopy }
+$saved = @(Get-SavedCopies)
+Assert-True ($r.Code -eq 1 -and $r.Text -match 'not enough room' -and $r.Text -match 'already deleted' -and $saved.Count -gt 0 -and $r.Text.Contains($saved[-1].Name)) 'Replace: a refusal after the old copy is gone says that it was deleted, and where it is saved'
+
+# ---- Replace: EFI\OC on the laptop is a file, not a folder
+Reset-Machine
+New-File $espOc 'a file where a folder belongs'
+$before = Get-TreeHashes $esp
+$savedBefore = @(Get-SavedCopies).Count
+$r = Invoke-Tool 'Replace'
+Assert-True ($r.Code -eq 1 -and (Test-SameTree $before (Get-TreeHashes $esp)) -and @(Get-SavedCopies).Count -eq $savedBefore -and @(Get-Changes).Count -eq 0) 'Replace: leaves an EFI\OC that is a file, not a folder, as it is'
 
 # ---- a partition that is not the one Windows starts from
 Reset-Machine
