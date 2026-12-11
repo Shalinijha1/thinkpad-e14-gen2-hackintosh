@@ -101,6 +101,17 @@ target.write_bytes(archive.read(inner))' "$zip" "$tmp/stick"
     rm -rf "$tmp"
 fi
 
+step "No-stick start: internal-boot.ps1 on a made-up stick, EFI partition and start menu"
+if ! command -v powershell.exe >/dev/null 2>&1; then
+    skip "internal-boot.ps1 test (needs Windows PowerShell)"
+else
+    tmp=$(mktemp -d)
+    powershell.exe -NoProfile -ExecutionPolicy Bypass -File tests/test_internal_boot.ps1 \
+        "$(cygpath -w stick-src/tools/internal-boot.ps1)" "$(cygpath -w "$tmp")" | tail -n 1
+    result "${PIPESTATUS[0]}" "internal-boot.ps1 end-to-end test (made-up bcdedit; the real start menu is never touched)"
+    rm -rf "$tmp"
+fi
+
 step "Third-party downloads: unchanged since they were checked"
 if [ -d downloads ] && [ -d recovery-new ]; then
     sha256sum --quiet -c third-party.sha256

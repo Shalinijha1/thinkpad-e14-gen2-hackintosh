@@ -42,6 +42,8 @@ ZIP_DIGESTS = {  # published by GitHub for the acidanthera/OpenCorePkg 1.0.8 rel
 }
 NEW_TEXT_FILES = (
     "BOOT-SETUP.cmd",
+    "INTERNAL-BOOT.cmd",
+    "tools/internal-boot.ps1",
     "speedup.sh",
     "rescue-graphics.sh",
     "SPEED-UP.txt",

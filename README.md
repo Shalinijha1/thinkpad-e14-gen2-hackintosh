@@ -26,7 +26,8 @@ checked against a published or recorded SHA-256.
 | Graphics acceleration (WhateverXe 0.8.7, experimental) | on the stick; switched on by running `speedup.sh` three times on the Mac |
 | Speed check against Windows, app check | new in `speedup.sh`; they run once graphics acceleration is on |
 | Wi-Fi (itlwm 2.3.0 + HeliPort) | saved on the stick with `SET-WIFI` |
-| Bluetooth, brightness keys, USB map, OpenCore on the internal disk | not done yet |
+| Starting macOS without the stick (`INTERNAL-BOOT`) | tool ready and tested with a made-up start menu; not yet put on the laptop |
+| Bluetooth, brightness keys, USB map | not done yet |
 | System Integrity Protection | partly relaxed in all three setups (`csr-active-config` 0x803), as since the install |
 | Windows 11 | unchanged |
 
@@ -43,13 +44,15 @@ stick-src/          files copied to the stick as they are: helpers and guides
   rescue-graphics.sh  macOS Recovery: removes the graphics driver if macOS no longer starts
   BOOT-SETUP.cmd      Windows: switches the stick's boot setup (1 fast, 2 graphics, 3 old)
   SET-WIFI.cmd, tools/set-wifi.ps1   Windows: saves the Wi-Fi network for itlwm on the stick
+  INTERNAL-BOOT.cmd, tools/internal-boot.ps1   Windows: puts OpenCore on the laptop's EFI partition
+                      and "macOS (OpenCore)" in the F12 menu, or takes both away again
   Speed-test/         cpubench.pl and its result in Windows, for the speed check
   SPEED-UP.txt, README-FIRST.txt, GUIDE.html   step-by-step instructions
 config/             the three boot setups' config.plist, with this Mac's identity redacted
 acpi/               SSDT patches (sources and compiled), from the OpenCorePkg samples
 docs/               plan and history, stage-1 steps, the speed-up guide (published as a page)
 tools/              build, verify, redact, leak check, diagnostics (Python 3, standard library)
-tests/              helper tests with stub macOS commands, tool unit tests, Wi-Fi tool test
+tests/              helper tests with stub macOS commands, tool unit tests, Wi-Fi and INTERNAL-BOOT tests
 .githooks/          pre-commit: refuses a commit whose staged files hold something private
 third-party.sha256  SHA-256 of every official download used for the stick
 ```
@@ -81,6 +84,35 @@ robocopy stick-update D:\ /E /IS /IT    # exit codes 0-3 mean success
 
 On the Mac, in Terminal: `sh /Volumes/*/speedup.sh` (the steps are in `stick-src/SPEED-UP.txt`).
 
+## Start macOS without the stick
+
+Double-click `INTERNAL-BOOT` on the stick in Windows and click Yes when Windows asks for
+administrator rights. It shows where things are, then:
+
+- **1** copies the stick's `EFI\OC` (OpenCore, its settings, drivers and kexts; about 35 MB) to
+  `EFI\OC` on the laptop's own EFI partition, checks every byte, and adds "macOS (OpenCore)" to
+  the end of the F12 menu. Windows Boot Manager stays first: with no key pressed the laptop
+  starts Windows; F12 at the Lenovo logo picks macOS. Run it again after a change on the stick
+  (BOOT-SETUP, a new kext): it copies only what changed and puts a lost menu entry back.
+- **2** takes the entry and the laptop's `EFI\OC` away again.
+
+It changes nothing when it lacks administrator rights, when BitLocker is not off (or Windows
+cannot tell), when the stick is incomplete, when the stick's boot setup writes a log file at
+every start (setup 3) or lets OpenCore change the start order (`LauncherOption` other than
+`Disabled`), when the partition is not the one Windows starts from or sits on a USB disk, when
+an `EFI\OC` there was not made by INTERNAL-BOOT, or when less than 20 MB would stay free for
+Windows' updates. It never changes `EFI\Microsoft` or `EFI\Boot`.
+
+Before each change to the start menu it saves Windows' boot configuration (the BCD store, with
+`bcdedit /export`) in `Windows-EFI-backup\` on the stick; `bcdedit /import <that file>`, as
+administrator, puts it back. Leave out `/clean` there: Microsoft describes PCs whose firmware
+menu stopped opening after `/import /clean`. When a step fails, INTERNAL-BOOT takes away what it
+had just made (a new copy, a half-made entry) and names anything it could not take back.
+
+It never shows an entry's id, because Windows makes them from the network card's address; for
+the same reason the saved BCD files stay on the stick and never go into this repository. The
+saved Wi-Fi settings are part of `EFI\OC`, so they are then on the laptop's EFI partition too.
+
 ## Rules this project keeps
 
 - Official, verifiable sources only; no modified macOS images, no pirated software.
@@ -93,7 +125,8 @@ On the Mac, in Terminal: `sh /Volumes/*/speedup.sh` (the steps are in `stick-src
   keys. The saved Wi-Fi name and password are not compared: they exist only in the Wi-Fi file
   on the stick, which this project never reads and git refuses by name.
 - Tests before code: `tests/` covers the helper's screens and report, the stick check, the
-  redaction and the leak check. The helper tests run its awk and sed as `gawk --posix` and
+  redaction, the leak check, SET-WIFI and INTERNAL-BOOT (with a made-up `bcdedit` and EFI
+  partition, so no test touches the real start menu). The helper tests run its awk and sed as `gawk --posix` and
   `sed --posix`, the closest stand-ins on Windows for macOS's BWK awk and BSD sed; the first
   real run on the Mac is the final check, and its report shows what macOS printed.
 - Honest results: a check that cannot run says so; nothing is reported as working before it

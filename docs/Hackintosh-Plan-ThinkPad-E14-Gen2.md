@@ -511,3 +511,51 @@ All three were confirmed on 2026-12-10; see 11.5.
 - A second review of the fixes could not run (the account's usage limit was reached); the 154 helper checks, 21 unit tests and the full `tools/check.sh` passed instead.
 
 **On the stick:** `robocopy stick-update D:\` copied 24 files, deleted nothing, and failed on none. `tools/stage_stick.py verify D:/` read the stick back from the device: setup 1-fast live, 88 of 89 files unchanged, and the Wi-Fi file changed as expected after SET-WIFI. The three files it replaced are kept in `backup/stick-before-speedcheck-2026-12-10/`. The guide page was republished (version `1796923051-eef6`).
+
+### 11.7 macOS without the stick (2026-12-11)
+
+**Asked:** start macOS from the laptop itself, without the USB stick, and release the final version on GitHub. Nothing has to be installed again. macOS stays where it is on the internal disk; only OpenCore is copied to the laptop's EFI partition, and one entry is added to the F12 menu.
+
+**`INTERNAL-BOOT.cmd` and `stick-src/tools/internal-boot.ps1`, new:**
+- Offers Status, Install (1) and Remove (2), and asks Windows for administrator rights itself.
+- Install copies the stick's `EFI\OC` to `EFI\OC` on the EFI partition Windows starts from and checks every file by SHA-256. It writes the marker `INTERNAL-BOOT.txt` and saves the BCD store (`bcdedit /export`) on the stick.
+- It then adds "macOS (OpenCore)" with `bcdedit /copy {bootmgr}`, `/set <entry> path \EFI\OC\OpenCore.efi` and `/set {fwbootmgr} displayorder <entry> /addlast`. Windows Boot Manager stays first.
+- It changes nothing in these cases:
+  - no administrator rights;
+  - BitLocker on, or Windows cannot tell;
+  - an incomplete stick;
+  - setup 3, whose `Misc/Debug/Target` 67 includes 0x40, a log file at every start;
+  - a `LauncherOption` other than `Disabled`, which would let OpenCore put itself first;
+  - a mounted partition that is not an EFI system partition, sits on a USB disk, or has no `EFI\Microsoft\Boot\bootmgfw.efi`;
+  - an `EFI\OC` there without the marker;
+  - less than 20 MB left free.
+- Sizes on this laptop: the EFI partition holds 100 MB, Windows' files take 34.8 MB, and the stick's `EFI\OC` is 35.2 MB in 57 files. About 28 MB stay free.
+- How it reads the start menu:
+  - It uses `bcdedit /enum all /v`, so an entry outside the start order still counts.
+  - It finds its entry by path and label, never by element names, which Windows translates.
+  - It reads the start order as the first list of ids after `{fwbootmgr}`'s own id.
+- When a step fails, it takes away what that run made: a half-made entry, or a new copy with its marker deleted last. Remove deletes only entries that have both its path and its label.
+- Every entry id is masked on screen and in the log, because the ids are UUIDv1 values that hold the network card's address.
+
+**Checked on this laptop (read only):**
+- The EFI partition's `AccessPaths` hold only `\\?\Volume{...}\`, never the drive letter `mountvol /S` gives it. So the tool also matches the volume name that `mountvol X: /L` prints.
+- `Get-Disk` reports `BusType` as a string: `NVMe` for the internal disk, `USB` for the stick.
+- The Windows drive reports BitLocker protection 2, which means off.
+
+**Tests:** `tests/test_internal_boot.ps1` runs 90 checks on a made-up stick, EFI partition and `bcdedit`. It also runs the real helpers that need no administrator rights: `Invoke-Native`, the BitLocker and free-space reads, and `Mount-Esp` with a made-up `mountvol` and `Get-Partition`. It is part of `tools/check.sh`.
+
+**Reviews:** each fix got a failing test first.
+- The first review found nothing critical or high. Fixed after it:
+  - a failing start-menu step left a fresh copy behind;
+  - a log that cannot be written could stop a rollback, so the log is now best effort;
+  - the checks before the start ran outside the error handler;
+  - a `bootsequence` id counted as being in the start order;
+  - `LauncherOption` was not checked;
+  - `/enum firmware` might not list an entry outside the start order;
+  - the partition was searched for by its drive letter only.
+- The second review approved the fixes. It found three low issues:
+  - An error from `Get-Partition` about another disk would stop the tool. Fixed.
+  - A file in use during a rollback. Fixed. This was a real bug: Windows deleted the marker before reaching the busy file, so the leftover looked foreign and Remove refused it.
+  - The start order would be misread on a firmware menu without `displayorder`. Accepted: the firmware always has one, and the result would be "nothing changed".
+
+**Known from Microsoft's documentation, not tried here:** `bcdedit /import <file>` puts an exported store back. `/import /clean` can stop some PCs from opening their firmware menu, so the README says to leave `/clean` out.
