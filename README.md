@@ -1,10 +1,13 @@
 # macOS next to Windows on a ThinkPad E14 Gen 2
 
-A reversible dual boot. Windows 11 stays the laptop's own system. macOS 15.8 (Sequoia) lives in
-its own partition of the internal SSD and starts from a USB stick with [OpenCore](https://github.com/acidanthera/OpenCorePkg) 1.0.8:
-unplug the stick and the laptop is a plain Windows laptop again. Built only from official
-releases (Apple's recovery image, acidanthera and the driver authors' GitHub releases), each
-checked against a published or recorded SHA-256.
+A reversible dual boot. Windows 11 stays the laptop's own system and starts when no key is
+pressed. macOS 15.8 (Sequoia) lives in its own partition of the internal SSD and starts with
+[OpenCore](https://github.com/acidanthera/OpenCorePkg) 1.0.8, either from the laptop's own EFI
+partition (F12 at the Lenovo logo, then "macOS (OpenCore)") or from the USB stick. `INTERNAL-BOOT`
+choice 2 takes the laptop's copy away again; with that copy gone and the stick unplugged, the
+laptop is a plain Windows laptop. Built only from official releases (Apple's recovery image,
+acidanthera and the driver authors' GitHub releases), each checked against a published or
+recorded SHA-256.
 
 ## Machine
 
@@ -17,7 +20,7 @@ checked against a published or recorded SHA-256.
 | SSD | Samsung PM991a NVMe: Windows (partition 3), macOS APFS (partition 4) |
 | Stick | SanDisk Cruzer Blade, FAT32: OpenCore, macOS Recovery, helpers |
 
-## State on 10 December 2026
+## State on 11 December 2026
 
 | Area | State |
 |---|---|
@@ -26,7 +29,7 @@ checked against a published or recorded SHA-256.
 | Graphics acceleration (WhateverXe 0.8.7, experimental) | on the stick; switched on by running `speedup.sh` three times on the Mac |
 | Speed check against Windows, app check | new in `speedup.sh`; they run once graphics acceleration is on |
 | Wi-Fi (itlwm 2.3.0 + HeliPort) | saved on the stick with `SET-WIFI` |
-| Starting macOS without the stick (`INTERNAL-BOOT`) | tool ready and tested with a made-up start menu; not yet put on the laptop |
+| Starting macOS without the stick (`INTERNAL-BOOT`) | on the laptop since 11 December (choice 3, setup 1-fast): every file checked against the stick, "macOS (OpenCore)" last in the start order, Windows Boot Manager first; the first start from F12 not tried yet |
 | Bluetooth, brightness keys, USB map | not done yet |
 | System Integrity Protection | partly relaxed in all three setups (`csr-active-config` 0x803), as since the install |
 | Windows 11 | unchanged |
@@ -97,19 +100,29 @@ administrator rights. It shows where things are, then:
   starts Windows; F12 at the Lenovo logo picks macOS. Run it again after a change on the stick
   (BOOT-SETUP, a new kext): it copies only what changed and puts a lost menu entry back.
 - **2** takes the entry and the laptop's `EFI\OC` away again.
+- **3** is 1 for a laptop whose EFI partition already has an `EFI\OC` that INTERNAL-BOOT did not
+  make (one copied there by hand from macOS, for example). It first copies that folder, hidden
+  files included, to `Windows-EFI-backup\OpenCore-found-on-laptop-<date>` on the stick and checks
+  every byte; only then does it delete it from the laptop and carry on as 1. To put the old folder
+  back: press 2, then as administrator `mountvol S: /S`, `robocopy <saved folder> S:\EFI\OC /E`
+  and `mountvol S: /D`.
 
 It changes nothing when it lacks administrator rights, when BitLocker is not off (or Windows
 cannot tell), when the stick is incomplete, when the stick's boot setup writes a log file at
 every start (setup 3) or lets OpenCore change the start order (`LauncherOption` other than
 `Disabled`), when the partition is not the one Windows starts from or sits on a USB disk, when
-an `EFI\OC` there was not made by INTERNAL-BOOT, or when less than 20 MB would stay free for
-Windows' updates. It never changes `EFI\Microsoft` or `EFI\Boot`.
+an `EFI\OC` there was not made by INTERNAL-BOOT (1 and 2; 3 saves it first), or when less than
+20 MB would stay free for Windows' updates. It never changes `EFI\Microsoft` or `EFI\Boot`.
 
 Before each change to the start menu it saves Windows' boot configuration (the BCD store, with
 `bcdedit /export`) in `Windows-EFI-backup\` on the stick; `bcdedit /import <that file>`, as
 administrator, puts it back. Leave out `/clean` there: Microsoft describes PCs whose firmware
 menu stopped opening after `/import /clean`. When a step fails, INTERNAL-BOOT takes away what it
 had just made (a new copy, a half-made entry) and names anything it could not take back.
+
+To see the start order yourself, run `bcdedit /enum {fwbootmgr}` as administrator and read
+`displayorder` from top to bottom. `bcdedit /enum firmware` lists the same entries in another
+order, so it does not show which one starts first.
 
 It never shows an entry's id, because Windows makes them from the network card's address; for
 the same reason the saved BCD files stay on the stick and never go into this repository. The

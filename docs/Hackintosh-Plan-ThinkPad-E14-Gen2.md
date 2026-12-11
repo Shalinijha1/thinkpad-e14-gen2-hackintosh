@@ -106,7 +106,7 @@ Install macOS on an **external USB SSD** (USB-C 10 Gb/s, 256 GB or more), not th
 1. **The ESP is only 100 MB.** The macOS installer refuses internal targets whose EFI partition is under 200 MB. Resizing the ESP on the Windows disk is the riskiest operation in the whole project.
 2. **The Samsung PM991a NVMe** is on Dortania's list of known kernel-panic drives.
 3. **No Windows partitions change at all.** Rollback means unplugging the drive, so the setup is fully reversible.
-4. OpenCore itself starts out on a USB stick. Nothing gets written to the internal ESP or the boot order.
+4. OpenCore itself starts out on a USB stick. Nothing gets written to the internal ESP or the boot order. (Changed on 11 December 2026 at the owner's request: OpenCore is now also on the internal ESP, with one F12 entry. See 11.7 and 11.8.)
 
 Fallback if you want macOS on the internal disk: shrink C: by about 100 GB (331 GB is free) and add NVMeFix. This partitions the Windows disk and requires a full image backup first. I don't recommend it.
 
@@ -559,3 +559,41 @@ All three were confirmed on 2026-12-10; see 11.5.
   - The start order would be misread on a firmware menu without `displayorder`. Accepted: the firmware always has one, and the result would be "nothing changed".
 
 **Known from Microsoft's documentation, not tried here:** `bcdedit /import <file>` puts an exported store back. `/import /clean` can stop some PCs from opening their firmware menu, so the README says to leave `/clean` out.
+
+### 11.8 OpenCore on the laptop (2026-12-11, evening)
+
+**First try:** INTERNAL-BOOT 1, run as administrator, changed nothing. The EFI partition already had an `EFI\OC` without INTERNAL-BOOT's marker.
+
+**What that folder was** (a read-only look, run as administrator with the tool's own functions):
+- 57 files, 35.5 MB, made on 2026-12-08 at 06:46. Two minutes earlier macOS had made `.Trashes`, `.Spotlight-V100` and `.fseventsd` on the partition, so the folder was copied there from macOS by hand. None of this project's scripts copies anything to the EFI partition.
+- 54 files matched the stick. `config.plist` was the stick's setup 3 (a log file at every start), `OpenCore.efi` matched none of the stick's copies, and `Drivers\OpenRuntime.efi` differed too.
+- Setup 3 had already written two 256 KB logs to the partition's root (8 and 9 December). With 24.1 MB free, about 95 more starts would have filled the partition, and a full EFI partition can stop Windows from updating its boot files.
+- F12 already had an entry "OpenCore" (`\EFI\OC\OpenCore.efi` on that partition). Setup 3's `LauncherOption` is `Disabled`, so OpenCore did not make it. It was left as it is. It points at the same file, so it now starts the new copy.
+
+**The owner's choice:** "Yes, replace it (Recommended)". INTERNAL-BOOT got choice 3, Replace:
+- It first checks the room (counting the old folder as gone), that `bcdedit` answers, and that `EFI\OC` is a folder. BitLocker and the boot setup are checked as for 1.
+- It copies the found `EFI\OC`, hidden files included, to `Windows-EFI-backup\OpenCore-found-on-laptop-<date>` on the stick, checks every byte, and has Windows write the stick's cache out (`Write-VolumeCache`).
+- Only then does it delete the folder on the laptop and carry on as 1. Any stop after the delete names the saved copy.
+
+**Reviews** (each fix got a failing test first):
+- The first review blocked it on one high finding: an error inside the install, after the delete, would not have named the saved copy. Fixed, with three medium findings: the stick's cache is written out before the delete, a "Nothing was changed" line after the delete is corrected, and the tests cover errors after the delete. One low finding was also fixed: an `EFI\OC` that is a file is left alone.
+- The second review approved.
+
+**Result at 17:21** (INTERNAL-BOOT's log and a read-only look afterwards):
+- The old folder is on the stick in `Windows-EFI-backup\OpenCore-found-on-laptop-2026-12-11-172129`, every file checked.
+- The laptop's `EFI\OC` is the stick's setup 1-fast: 57 files, all the same byte for byte, plus the marker. 24.4 MB stay free.
+- `EFI\Microsoft` (148 files, 31.8 MB) and `EFI\Boot` are unchanged. The two old log files and macOS's folders were left as they were.
+- The BCD store was saved on the stick before "macOS (OpenCore)" was added.
+
+**The real start order** (`displayorder` of `{fwbootmgr}`, read with `bcdedit` as administrator, ids hidden):
+1. Windows Boot Manager
+2. ubuntu (a leftover entry: its folder is gone)
+3. to 10. Lenovo's device entries: USB CD, USB FDD, NVMe0, NVMe1, USB HDD, PXE BOOT, Other HDD, Other CD
+11. the older "OpenCore"
+12. "macOS (OpenCore)"
+
+`bcdedit /enum firmware` lists the same entries in another order, with "macOS (OpenCore)" first. That order is neither the start order nor sorted by id, so the start order is read from `displayorder` only. The README now says how to read it.
+
+**Fixed after the run:** the status line said "after Windows Boot Manager: Windows starts by itself" also when Windows Boot Manager was missing from the start order, or not first. It now says what is true in those cases. Two tests, red first; a third review approved. `tests/test_internal_boot.ps1` now runs 123 checks.
+
+**Not tried yet:** starting macOS from F12 with "macOS (OpenCore)". That needs the owner at the laptop.
